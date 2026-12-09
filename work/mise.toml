@@ -1,0 +1,7 @@
+[tools]
+python = "3.10"
+uv = "latest"
+
+[env]
+# evogym 2.0.0 builds from source; its CMakeLists predates CMake 4's minimum-version policy
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"
