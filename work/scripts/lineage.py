@@ -1,21 +1,6 @@
-"""Exact lineage of every robot in GA runs (out/evolve/<run>/), reconstructed by replaying the run's random numbers.
+"""Exact lineage of every robot, by replaying a run's random numbers with its logged tournament winners.
 
-thesis/ga.py breeds child k of a generation from the winner of tournament k: a copy, crossed over with the winner of
-the paired tournament (k xor 1) with probability crossover_rate, then mutated. The VLM judge draws no random numbers,
-so replaying random.Random(seed) (and the ga_seed stream after generation 0, if the run has one) through the same operators (thesis/genome.py), with the pairs and winners from
-tournaments.jsonl, reproduces every generation. Each replayed generation is checked against the saved genotypes, and
-the replay stops with an error at the first difference.
-
-Every gene is labelled with the generation-0 robot it was inherited from, or as new if a mutation or repair changed it
-since. A robot's ancestry is then the share of its 49 voxel-type genes from each generation-0 robot, so a crossover
-hybrid shows as two founders, where e02_analyze.py's nearest-founder rule picks one.
-
-    mise exec -- uv run python scripts/lineage.py --prefix E02.1              # every out/evolve/E02.1_*
-    mise exec -- uv run python scripts/lineage.py out/evolve/E02.1_beautifully_neutral_s200
-
-Prints a markdown summary per run. Writes out/analysis/lineage/<run>.csv, one row per robot and generation: parent
-(winner of tournament k), co_parent and cut (crossovers only), mutated voxel-type and phase genes, and ancestry
-("id:count" of the voxel-type genes, "new" for mutated ones).
+    uv run python scripts/lineage.py --prefix E02.1
 """
 import argparse
 import collections
@@ -31,7 +16,7 @@ sys.path.insert(0, str(WORK / "scripts"))
 from e02_analyze import EVOLVE, jsonl, last_session  # noqa: E402
 from thesis import genome  # noqa: E402
 
-NEW = -1  # origin label of a gene changed by mutation or repair
+NEW = -1
 
 
 def load(path):
@@ -50,7 +35,6 @@ def check(generation, replayed, saved):
 
 
 def select(population, records, rng, settings, generation, tournament):
-    """Replay one tournament (thesis/ga.py select_parent) and return the winner's index."""
     for r in sorted(records, key=lambda r: r["attempt"]):
         if r["gave_up"]:
             return (r["a"], r["b"])[rng.randint(0, 1)]
@@ -68,7 +52,6 @@ def select(population, records, rng, settings, generation, tournament):
 
 
 def breed(population, origins, attempts, rng, settings, generation):
-    """Replay thesis/ga.py breed. Returns children, their gene origins and one record per child."""
     children, child_origins, records = [], [], []
     rate = settings["mutation_rate"]
     for t in range(0, len(population), 2):
@@ -99,7 +82,6 @@ def breed(population, origins, attempts, rng, settings, generation):
 
 
 def ancestry(origin):
-    """Counts of the voxel-type genes by generation-0 robot (NEW for mutated), most common first."""
     return collections.Counter(origin[0::2]).most_common()
 
 
@@ -127,7 +109,6 @@ def replay(path):
 
 
 def population_shares(origins):
-    """Share of the population's voxel-type genes from each generation-0 robot (NEW for mutated)."""
     counts = collections.Counter(k for o in origins for k in o[0::2])
     total = sum(counts.values())
     return {k: n / total for k, n in counts.items()}

@@ -1,10 +1,6 @@
-"""Compare two E01 runs of the same pairs, e.g. two models (E01.4) or one model on two machines.
-e01_analyze.py compares conditions within one run directory; this compares one condition across two.
+"""Compare one condition across two E01 runs of the same pairs.
 
-Each side is <model>/<run>[/<persona>] under out/E01/ (persona defaults to neutral). Only pairs that both sides judged in
-both screen orders are used. Robot A of a pair is the top robot of the order-0 image, as in e01_analyze.py.
-
-    mise exec -- uv run python scripts/e01_compare_models.py gemma-4-31B-it-Q4_K_M/E01.4 gemma-4-12b-it-Q4_K_M/E01.4
+    uv run python scripts/e01_compare_models.py gemma-4-31B-it-Q4_K_M/E01.4 gemma-4-12b-it-Q4_K_M/E01.4
 """
 import argparse
 
@@ -21,7 +17,6 @@ def side(spec):
 
 
 def smaller_wins(rows):
-    """Share of consistent decisions won by the robot with fewer voxels (equal sizes left out)."""
     won = []
     for row in rows:
         va, vb = traits(row["r0"], "A")["voxels"], traits(row["r0"], "B")["voxels"]
@@ -40,7 +35,6 @@ def main():
     terms = sorted({ta[q]["term"] for q in pairs})
     print(f"A = {args.a}, B = {args.b}: {len(pairs)} pairs judged by both\n")
 
-    # --- per side
     print("| Side | Term | Top share | Consistent [95% CI] | top/top | bottom/bottom | Decisive | Out tokens | s/call |")
     print("|---|---|---|---|---|---|---|---|---|")
     for name, t, c in (("A", ta, ca), ("B", tb, cb)):
@@ -56,7 +50,6 @@ def main():
                   f"| {fmt(np.mean([x < .05 or x > .95 for x in ps]))} "
                   f"| {np.median([r['usage']['completion_tokens'] for r in recs]):.0f} | {np.mean([r['seconds'] for r in recs]):.1f} |")
 
-    # --- paired differences
     la = np.array([ta[q]["label"] for q in pairs])
     lb = np.array([tb[q]["label"] for q in pairs])
     idx = np.arange(len(pairs))
@@ -76,7 +69,6 @@ def main():
           f"| {fmt(cohen_kappa(list(la), list(lb)))} [{fmt(np.nanpercentile(k, 2.5))}, {fmt(np.nanpercentile(k, 97.5))}] "
           f"| {fmt((la == lb).mean())} | {fmt(np.mean(dp))} |")
 
-    # --- where the labels move
     print("\nLabel transitions (rows A, columns B; kind = order-0 + order-1 selection, t/b).\n")
     kinds = ["tb", "bt", "tt", "bb"]
     print("| A \\ B | " + " | ".join(kinds) + " |")
@@ -84,7 +76,6 @@ def main():
     for x in kinds:
         print(f"| {x} | " + " | ".join(str(sum(ta[q]["kind"] == x and tb[q]["kind"] == y for q in pairs)) for y in kinds) + " |")
 
-    # --- size preference
     print("\nShare of consistent decisions won by the robot with fewer voxels [95% CI] (n).\n")
     print("| Pairs | A | B |")
     print("|---|---|---|")
@@ -100,7 +91,6 @@ def main():
             cells.append(f"{fmt(np.mean(won) if won else np.nan)} [{fmt(lo)}, {fmt(hi)}] ({len(won)})")
         print(f"| {g} | " + " | ".join(cells) + " |")
 
-    # --- same robot pair for both terms
     robots = {}
     for q in pairs:
         robots.setdefault(q.split("/", 1)[1], {})[ta[q]["term"]] = q

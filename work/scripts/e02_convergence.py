@@ -1,11 +1,6 @@
-"""Convergence of E02 runs per persona: population diversity per generation, one column per term.
+"""Population diversity per generation and persona.
 
-Reads the per_generation.csv files that e02_analyze.py writes (one per term) and plots, per condition, the mean over
-seeds of the within-population Hamming distance. The grey band is neutral's noise
-reference: the range of the condition mean over neutral's three GA replicates (no ga-seed, ga1, ga2).
-
-    .venv/bin/python scripts/e02_convergence.py out/analysis/E02.2_conv/adorably.csv out/analysis/E02.2_conv/naturally.csv \
-        --out out/analysis/E02.2_conv/convergence.png
+    uv run python scripts/e02_convergence.py out/analysis/E02.2_conv/adorably.csv out/analysis/E02.2_conv/naturally.csv --out convergence.png
 """
 
 import argparse
@@ -19,12 +14,10 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from e02_analyze import ORDER, RANDOM_COLOR, color  # noqa: E402
 
-# distinct bodies is left out: mutation keeps ~22-25 of 30 distinct in every condition, random included
 PANELS = [("hamming", "diversity (mean pairwise Hamming distance, cells of 49)")]
 
 
 def load(path):
-    """{condition: {ga_seed: array[seed, generation]}} for each measure."""
     rows = list(csv.DictReader(open(path)))
     term = rows[0]["term"]
     data = {k: collections.defaultdict(lambda: collections.defaultdict(dict)) for k, _ in PANELS}
@@ -92,7 +85,6 @@ def main():
     args.out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, dpi=150, facecolor="#fcfcfb")
 
-    # numbers behind the figure: generation 19 per condition and term
     for term, data in terms:
         print(f"{term}, last generation: " + ", ".join(
             f"{c} {data['hamming'][c].get('', next(iter(data['hamming'][c].values())))[:, -1].mean():.1f}"

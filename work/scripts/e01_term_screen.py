@@ -1,11 +1,6 @@
-"""E01.5: compare terms on the same robot pairs (thesis-notes/agent/E01.5 design.md).
+"""E01.5: compare terms on the same robot pairs.
 
-Merges one or more rendered-pair runs (scripts/e01_rendered_judge.py) that used the same pair sample with different
-terms, and prints markdown tables: consistency per term and persona, same-winner share between terms, flip rates
-against neutral and against the paraphrase floor, type contrasts, the smaller-robot share and key criteria.
-Only robot pairs complete (both orders) for every term and persona are used.
-
-    .venv/bin/python scripts/e01_term_screen.py --runs E01.5 E01.5_ext
+    uv run python scripts/e01_term_screen.py --runs E01.5 E01.5_ext
 """
 import argparse
 import collections
@@ -51,7 +46,6 @@ def main():
           f"{len(calls)} calls\n")
 
     def flips(a, b, s=slice(None)):
-        """Different winner among pairs both (term, persona) keys decide consistently."""
         x, y = lab[a][s], lab[b][s]
         both = (x != "inc") & (y != "inc")
         return x[both] != y[both]

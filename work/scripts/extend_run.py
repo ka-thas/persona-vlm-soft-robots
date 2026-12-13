@@ -1,19 +1,6 @@
-"""Make a finished GA run (out/evolve/<run>/) resumable with more generations.
+"""Make a finished GA run resumable with more generations, then rerun evolve.py with --generations N.
 
-A finished run's state.json keeps only {"finished": true}, so evolve.py can't continue it. Its last generation was
-saved but never bred, and nothing drew random numbers after the last breeding. So the state a longer run would carry
-into that generation is the saved last population plus the random state after replaying the run (lineage.py, which
-checks every generation against the saved genotypes). This script writes that state.json and raises `generations` in
-settings.json (recording the change under "extensions"). Then
-
-    mise exec -- uv run python scripts/evolve.py <the run's own arguments> --generations 20
-
-resumes at the old last generation as a new session, and the run continues exactly as if it had been started with
-20 generations: the VLM judge draws no random numbers, and the random judge draws from the restored generator.
-
-    .venv/bin/python scripts/extend_run.py out/evolve/E02.1_beautifully_* --generations 20
-
-The replay is plain Python, so it can run on a copy of the run (e.g. on the Mac) and the two files can be copied back.
+    uv run python scripts/extend_run.py out/evolve/<run> --generations 20
 """
 import argparse
 import datetime

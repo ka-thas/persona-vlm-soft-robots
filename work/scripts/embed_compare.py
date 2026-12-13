@@ -1,38 +1,6 @@
-"""Compare image embeddings as a phenotype space for one generation of GA runs (out/evolve/<run>/).
+"""Image embeddings (CLIP, DINOv3, EmbeddingGemma 2) as a phenotype space, with UMAPs.
 
-Miyazaki embedded each robot's four-frame strip with CLIP and drew a UMAP of the vectors. This script embeds the same
-robots with several models and measures which embedding puts robots that are known to be alike next to each other.
-
-    mise exec -- uv run --group embed python scripts/embed_compare.py --prefix E02.1_beautifully
-    mise exec -- uv run --group embed python scripts/embed_compare.py --prefix E02.1_beautifully --models clip-frames
-
-Needs the strips robots/gen_XXX/idNN.png of the generation (scripts/render_generation.py, on a Linux host).
-
-Embeddings (--models, default all four):
-    clip-strip   CLIP on the whole strip, letterboxed to a square so no frame is cropped (closest to Miyazaki)
-    clip-frames  CLIP on each of the four frames, the four unit vectors concatenated
-    dinov3       DINOv3 (self-supervised, no text) on each frame, concatenated
-    egemma2      EmbeddingGemma 2 with the four frames as four images of one input
-Always included for reference, no model needed:
-    genotype     Hamming distance over the 49 voxel-type genes
-    pixels       the robot's silhouette in the four frames at 32x32
-
-Robots with the same genotype in the same run are counted once: they have identical images, so they would be each
-other's nearest neighbours in every embedding. All measures use each robot's K nearest neighbours (cosine distance):
-
-    Lineage      share of neighbours that descend from the same generation-0 robot (nearest founder, same seed)
-    Condition    share of the nearest neighbours from other runs that have the same condition
-    Body R2      how well the neighbours' mean predicts the voxel counts (mean R2 over the four types and the total)
-    Motion R2    the same for |displacement_x| and path_length_x
-    Hamming rho  Spearman correlation between embedding distance and voxel Hamming distance over all pairs
-    Trust        trustworthiness of the 2D UMAP: 1 if no robot gets map neighbours that are far away in the embedding
-
-Lineage and Condition are printed with their chance level (the value for neighbours picked at random).
-
-Writes to out/analysis/embed/<name>/: emb_<embedding>.npz (cached vectors of all robots; delete to recompute),
-metrics.csv, coords_<embedding>.csv (UMAP x, y per robot), maps.png (one UMAP per embedding, coloured by
-condition, marker by seed) and maps.html (the same maps as one self-contained page: hovering a legend entry
-highlights its robots in every map, hovering a robot shows its strip, clicking a robot highlights its lineage).
+    uv run --group embed python scripts/embed_compare.py --prefix E02.1_beautifully
 """
 import argparse
 import csv
@@ -55,14 +23,11 @@ MODEL_IDS = {
     "egemma2": "google/embeddinggemma-2",
 }
 MODELS = ["clip-strip", "clip-frames", "dinov3", "egemma2"]
-BORDER = GAP = 4  # thesis/render.py strip()
+BORDER = GAP = 4
 MARKERS = "osD^vP*X"
 
 
-# ── Robots ──────────────────────────────────────────────────────────────────
-
 def load(path, generation):
-    """One dict per robot of the generation (default: the last saved one)."""
     s = json.loads((path / "settings.json").read_text())["settings"]
     saved = sorted(path.glob("generations/gen_*.json"))
     gen = int(saved[-1].stem.split("_")[1]) if generation is None else generation
@@ -85,7 +50,6 @@ def load(path, generation):
 
 
 def frames(robot):
-    """The strip cut back into its frames."""
     im, px = Image.open(robot["strip"]).convert("RGB"), robot["frame_px"]
     n = (im.width - 2 * BORDER + GAP) // (px + GAP)
     return [im.crop((BORDER + k * (px + GAP), BORDER, BORDER + k * (px + GAP) + px, BORDER + px)) for k in range(n)]
@@ -98,14 +62,11 @@ def letterbox(robot):
     return square
 
 
-# ── Embeddings ──────────────────────────────────────────────────────────────
-
 def unit(x):
     return x / np.linalg.norm(x, axis=-1, keepdims=True)
 
 
 def per_frame(robots, embed_images):
-    """Embed every frame, then join each robot's unit vectors into one."""
     stack = [frames(r) for r in robots]
     n = len(stack[0])
     flat = unit(embed_images([im for fs in stack for im in fs]))
@@ -113,7 +74,6 @@ def per_frame(robots, embed_images):
 
 
 def image_encoder(name):
-    """A function images -> vectors for a transformers vision model (CLIP image tower or DINOv3 CLS token)."""
     import torch
     from transformers import AutoModel, AutoProcessor
 
@@ -128,7 +88,7 @@ def image_encoder(name):
             with torch.no_grad():
                 if name == "clip":
                     v = model.get_image_features(**inputs)
-                    v = v if torch.is_tensor(v) else v.pooler_output  # newer transformers return an output object
+                    v = v if torch.is_tensor(v) else v.pooler_output
                 else:
                     v = model(**inputs).pooler_output
             out.append(v.float().cpu().numpy())
@@ -138,7 +98,6 @@ def image_encoder(name):
 
 
 def embed_egemma2(robots):
-    """One vector per robot: its frames as separate images of a single input, in order."""
     from sentence_transformers import SentenceTransformer
 
     model = SentenceTransformer(MODEL_IDS["egemma2"], config_kwargs={"audio_config": None})
@@ -155,7 +114,7 @@ def embed_pixels(robots, size=32):
         masks = []
         for im in frames(r):
             a = np.asarray(im.resize((size, size), Image.BILINEAR), dtype=np.float32)
-            masks.append((a[..., 0] - a[..., 1]).ravel() / 255)  # red robot on white and grey: R minus G
+            masks.append((a[..., 0] - a[..., 1]).ravel() / 255)
         out.append(np.concatenate(masks))
     return np.array(out, dtype=np.float32)
 
@@ -171,7 +130,6 @@ def embed(name, robots):
 
 
 def cached(name, robots, out):
-    """Vectors for all robots, from emb_<name>.npz if it holds exactly these robots."""
     path, keys = out / f"emb_{name}.npz", np.array([r["key"] for r in robots])
     if path.exists():
         saved = np.load(path)
@@ -181,8 +139,6 @@ def cached(name, robots, out):
     np.savez_compressed(path, keys=keys, vectors=vectors)
     return vectors
 
-
-# ── Measures ────────────────────────────────────────────────────────────────
 
 def cosine_distance(x):
     x = unit(x.astype(np.float64))
@@ -195,8 +151,6 @@ def hamming(robots):
 
 
 def share(order, same, k):
-    """(mean share of the first k allowed neighbours that are `same`, the share expected by chance). `order` holds
-    each robot's neighbours by distance, with -1 padding after the allowed ones."""
     got, chance = [], []
     for i, row in enumerate(order):
         row = row[row >= 0]
@@ -208,7 +162,7 @@ def share(order, same, k):
 
 def measures(d, robots, ham, k):
     n = len(robots)
-    order = np.argsort(d + np.diag(np.full(n, np.inf)), axis=1, kind="stable")[:, :-1]  # self sorts last
+    order = np.argsort(d + np.diag(np.full(n, np.inf)), axis=1, kind="stable")[:, :-1]
     run = np.array([r["run"] for r in robots])
     lineage = np.array([f"{r['lineage']}" for r in robots])
     condition = np.array([r["condition"] for r in robots])
@@ -234,7 +188,7 @@ def umap_2d(d, seed):
     from sklearn.manifold import trustworthiness
 
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")  # precomputed distances and a fixed seed both warn
+        warnings.simplefilter("ignore")
         xy = umap.UMAP(metric="precomputed", n_neighbors=15, min_dist=0.1, random_state=seed).fit_transform(d)
     return xy, float(trustworthiness(d, xy, n_neighbors=K, metric="precomputed"))
 
@@ -260,7 +214,6 @@ def plot(coords, robots, path):
         ax.set_title(name)
         ax.set_xticks([])
         ax.set_yticks([])
-    # two legend rows (conditions, then seeds) so neither is cut off at the figure's edge
     handles = [Line2D([], [], marker="o", ls="", color=color(c), label=c) for c in conditions]
     seed_handles = [Line2D([], [], marker=MARKERS[s % len(MARKERS)], ls="", color="#52514e", label=f"seed {seed}")
                     for s, seed in enumerate(seeds)]
@@ -274,7 +227,6 @@ def plot(coords, robots, path):
 
 
 def html_map(coords, robots, rows, path):
-    """The UMAPs as one self-contained interactive page (template HTML_MAP below), strips inlined as small PNGs."""
     import base64
     import io
     import random
@@ -289,7 +241,7 @@ def html_map(coords, robots, rows, path):
     conditions = sorted({r["condition"] for r in robots}, key=lambda c: ORDER.index(c) if c in ORDER else len(ORDER))
     seeds = sorted({r["seed"] for r in robots})
     order = list(range(len(robots)))
-    random.Random(0).shuffle(order)  # draw order mixed, so no condition sits on top everywhere
+    random.Random(0).shuffle(order)
     data = {
         "title": f"{path.parent.name} phenotype embeddings",
         "chance": {"lineage": rows[0]["lineage_chance"], "condition": rows[0]["condition_chance"]},
@@ -511,8 +463,6 @@ update();
 """
 
 
-# ── Main ────────────────────────────────────────────────────────────────────
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("runs", nargs="*", type=Path, help="run directories")
@@ -534,8 +484,8 @@ def main():
     robots = [r for p in paths for r in load(p, args.generation)]
     seen, keep = set(), []
     for i, r in enumerate(robots):
-        if (r["run"], tuple(r["body"])) not in seen:  # same voxel types: phases of non-actuators are inert, and
-            seen.add((r["run"], tuple(r["body"])))    # a mutated actuator phase alone is kept out as near-identical
+        if (r["run"], tuple(r["body"])) not in seen:
+            seen.add((r["run"], tuple(r["body"])))
             keep.append(i)
     unique = [robots[i] for i in keep]
     print(f"{len(paths)} runs, {len(robots)} robots, {len(unique)} with distinct bodies within their run\n")
@@ -545,7 +495,7 @@ def main():
     for m in ["pixels", *args.models]:
         try:
             distances[m] = cosine_distance(cached(m, robots, out)[keep])
-        except Exception as e:  # a gated or missing model must not stop the others
+        except Exception as e:
             print(f"{m}: skipped ({type(e).__name__}: {str(e).splitlines()[0][:200]})\n")
 
     rows, coords = [], {}

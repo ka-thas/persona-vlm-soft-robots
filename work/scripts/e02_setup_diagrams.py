@@ -1,9 +1,6 @@
-"""Setup diagrams for E02.2 (persona GA runs), E02.3 (cross-evaluation) and GA selection as SVG.
+"""Setup diagrams for E02.2, E02.3 and GA selection as SVG.
 
-    .venv/bin/python scripts/e02_setup_diagrams.py --pair <a pair image from a GA run> --out out/analysis/diagrams
-
-The pair image is embedded so the E02.2 figure shows what the judge sees, e.g.
-E02.2_adorably_child-3_s100/images/gen_000/t00_try000_order0.png.
+    uv run python scripts/e02_setup_diagrams.py --pair <pair image> --out out/analysis/diagrams
 """
 
 import argparse
@@ -45,7 +42,6 @@ class Svg:
         self.add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width}" marker-end="url(#head)"/>')
 
     def chip(self, x, y, label, color, size=12, faded=False):
-        """A colour swatch with its label; y is the text baseline. Returns the x after the label."""
         self.rect(x, y - 10, 12, 12, fill=color, rx=3, opacity=0.45 if faded else 1)
         self.text(x + 17, y, label, size=size, fill=INK)
         return x + 17 + len(label) * size * 0.56 + 16
@@ -75,7 +71,6 @@ def e02_2(pair_png, path):
                    "(temperature 0, prompt v1).", size=13, fill=SEC)
 
     top, h = 86, 400
-    # generation 0
     s.rect(24, top, 190, h)
     s.text(40, top + 26, "Generation 0", size=14, weight=700)
     for i in range(30):
@@ -86,7 +81,6 @@ def e02_2(pair_png, path):
         s.text(40, top + 248 + i * 18, line, size=12, fill=SEC)
     s.arrow(f"M214,{top + h / 2} H246")
 
-    # conditions
     x0 = 252
     s.rect(x0, top, 290, h)
     s.text(x0 + 16, top + 26, "Conditions per seed (judges)", size=14, weight=700)
@@ -107,7 +101,6 @@ def e02_2(pair_png, path):
     s.text(x0 + 16, top + 380, "the term; reused from E02.1", size=11.5, fill=MUTED)
     s.arrow(f"M{x0 + 290},{top + h / 2} H{x0 + 320}")
 
-    # one generation
     x1, w1 = 578, 398
     s.rect(x1, top, w1, h)
     s.text(x1 + 16, top + 26, "One generation (×20)", size=14, weight=700)
@@ -136,7 +129,6 @@ def e02_2(pair_png, path):
     s.text(x1 + 44, y + 17, "→ 30 children replace the population", size=11.5, fill=SEC)
     s.arrow(f"M{x1 + w1 - 30},{y + 12} H{x1 + w1 - 14} V{top + 52} H{x1 + w1 - 30}")
 
-    # totals
     yb = top + h + 16
     s.rect(24, yb, 952, 92)
     s.text(40, yb + 28, "× 2 terms (adorably, naturally) × 5 seeds", size=14, weight=700)
@@ -155,7 +147,6 @@ def e02_3(path):
     s.text(24, 78, "Same model, prompt and term as the selection. Robots are re-simulated from their saved genotypes "
                    "and shown as 4-frame strips.", size=13, fill=SEC)
 
-    # populations
     top = 98
     s.rect(24, top, 952, 94)
     s.text(40, top + 26, "Per seed: 12 evolved populations and generation 0", size=14, weight=700)
@@ -169,12 +160,10 @@ def e02_3(path):
     s.rect(x, top + 66, 12, 12, fill=ROBOT, rx=3, opacity=0.85)
     s.text(x + 17, top + 76, "generation 0 (the shared start)", size=12)
 
-    # stage 1
     y0, h = top + 112, 506
     s.rect(24, y0, 468, h)
     s.text(40, y0 + 26, "Stage 1: evolved robot vs generation 0", size=14, weight=700)
     s.text(40, y0 + 44, "run E02.3, 21,600 calls", size=12, fill=MUTED)
-    # pair schematic
     s.rect(40, y0 + 62, 150, 40, fill=BG, stroke=LINE, rx=6)
     s.text(115, y0 + 80, "robot i of", size=12, anchor="middle")
     s.text(115, y0 + 95, "population P", size=12, anchor="middle")
@@ -191,11 +180,10 @@ def e02_3(path):
             "generation 0, 0.5 if the two answers disagree."]):
         s.text(40, y0 + 128 + i * 18 + (8 if i >= 3 else 0) + (8 if i >= 4 else 0), line, size=12.5,
                fill=INK if i in (3,) else SEC)
-    # W matrix
     gx, gy, cs = 112, y0 + 316, 15
     s.text(40, gy - 30, "Win rate W[judge (row), population (column)]", size=12.5, weight=600)
     s.text(gx, gy - 12, "populations (12)", size=11, fill=MUTED)
-    own_r, own_c = 1, 1  # child-4 as the example
+    own_r, own_c = 1, 1
     for r in range(9):
         for c in range(12):
             fill = "#e4e3df"
@@ -221,7 +209,6 @@ def e02_3(path):
     s.text(ax + 18, gy + 128, "story populations", size=11.5, fill=SEC)
     s.text(40, gy + 9 * cs + 26, "D_int: D after also removing each judge's general leniency.", size=12, fill=SEC)
 
-    # stage 2
     x2 = 508
     s.rect(x2, y0, 468, h)
     s.text(x2 + 16, y0 + 26, "Stage 2: head to head", size=14, weight=700)
@@ -249,7 +236,6 @@ def e02_3(path):
         s.text(x2 + 16, yy, n, size=12.5, weight=600)
         s.text(x2 + 40, yy, what, size=12.5)
         s.text(x2 + 330, yy, judges, size=12.5, fill=SEC)
-    # owner contrast schematic
     yc = y0 + 340
     s.text(x2 + 16, yc, "Owner contrast, e.g. child-3 vs child-4", size=12.5, weight=600)
     s.chip(x2 + 16, yc + 30, "child-3 judges", color("child-3"))
@@ -266,14 +252,12 @@ def e02_3(path):
 
 
 def ga_selection(path):
-    """One generation of the GA (thesis/ga.py): tournaments with the VLM judge, then breeding."""
     s = Svg(1000, 660)
     s.text(24, 36, "GA selection", size=20, weight=700)
     s.text(24, 60, "Miyazaki's GA as run in E02 (thesis/ga.py): every parent is chosen by a tournament the VLM judges, "
                    "and the children replace the population.", size=13, fill=SEC)
     top, h = 86, 440
 
-    # population
     s.rect(24, top, 200, h)
     s.text(40, top + 26, "Population", size=14, weight=700)
     for i in range(30):
@@ -284,7 +268,6 @@ def ga_selection(path):
         s.text(40, top + 248 + i * 18, line, size=12, fill=SEC)
     s.arrow(f"M224,{top + h / 2} H246")
 
-    # one tournament
     x1, w1 = 252, 420
     s.rect(x1, top, w1, h)
     s.text(x1 + 16, top + 26, "Tournament (×30 per generation)", size=14, weight=700)
@@ -323,11 +306,9 @@ def ga_selection(path):
         s.text(cols[2], yy, result, size=12, weight=600, fill=fill)
     s.text(x1 + 44, y + 128, "Inconsistent or unparsed: draw a new pair (back to 1). After 101", size=11.5, fill=SEC)
     s.text(x1 + 44, y + 143, "attempts, take a robot of the last pair at random.", size=11.5, fill=SEC)
-    # retry loop from the inconsistent rows back to step 1
     s.arrow(f"M{x1 + 40},{y + 70} H{x1 + 10} V{top + 54} H{x1 + 15}", color=ROBOT, width=1.4)
     s.arrow(f"M{x1 + w1 - 64},{y + 51} H{x1 + w1 + 14} V{top + 54} H{x1 + w1 + 43}")
 
-    # breeding
     x2, w2 = 700, 276
     s.rect(x2, top, w2, h)
     s.text(x2 + 16, top + 26, "Breeding (×15 per generation)", size=14, weight=700)
@@ -360,7 +341,6 @@ def ga_selection(path):
                               "win several tournaments."]):
         s.text(x2 + 16, top + 340 + i * 18, line, size=12, fill=SEC)
 
-    # next generation loop
     yl = top + h + 22
     s.add(f'<path d="M{x2 + w2 / 2},{top + h} V{yl} H124" fill="none" stroke="{SEC}" stroke-width="1.6"/>')
     s.arrow(f"M124,{yl} V{top + h + 2}")

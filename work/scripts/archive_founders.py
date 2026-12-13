@@ -1,10 +1,6 @@
-"""Founder takeover in Miyazaki's archive, for comparison with our GA runs (scripts/e02_analyze.py).
+"""Founder takeover in Miyazaki's archive.
 
-For every run (term × seed, RANDOM included): which generation-0 robot's lineage takes over, when, and how the
-voxel counts change between that founder and the last generation. The lineage is not archived, so a robot's founder
-is its nearest generation-0 robot (Hamming over the 49 voxel-type genes).
-
-    mise exec -- uv run python scripts/archive_founders.py [--archive ../miyazaki]
+    uv run python scripts/archive_founders.py [--archive ../miyazaki]
 """
 import argparse
 import collections

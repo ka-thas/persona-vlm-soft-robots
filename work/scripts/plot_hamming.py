@@ -1,20 +1,6 @@
-"""Mean pairwise Hamming distance per generation, one panel per term, every run of the term in it (Miyazaki's Fig. 3
-for our GA runs). Optionally with Miyazaki's archive runs of the same term for comparison.
+"""Mean pairwise Hamming distance per generation (Miyazaki's Fig. 3).
 
-The metric is Miyazaki's (make_figure.ipynb, Fig. 3): for every robot the mean number of differing genes to each other
-robot of its generation, averaged over the population, which equals the mean over all pairs. `--genes all` compares
-all 98 genes as he did, including the real-valued phase genes, which differ between almost any two robots unless
-copied from a common parent and are inert for non-actuator voxels. `--genes voxels` (default) compares only the 49
-voxel types, as e02_analyze.py does, so 0 means identical bodies.
-
-    mise exec -- uv run python scripts/plot_hamming.py --prefix E02.1
-    mise exec -- uv run python scripts/plot_hamming.py --prefix E02.1 --genes all --archive out/miyazaki_archive
-
-The archive is the ADVERB_*_results/ADVERB_*_genotype folders of Miyazaki's data (on kodama in
-~/master-thesis/repo/miyazaki; out/miyazaki_archive/ holds a copy of just those). Seed 100 shares our generation 0,
-so it is drawn as its own line; the other seeds show as a band (min to max over the five seeds). `--xmax 14` zooms in
-on our 15 generations. Writes hamming_<genes>.png to out/analysis/<prefix>/, and with --archive also archive_hamming_<genes>.png, his Fig. 3
-redrawn (all terms and seeds), to check the metric against the paper.
+    uv run python scripts/plot_hamming.py --prefix E02.1 [--genes all] [--archive out/miyazaki_archive]
 """
 import argparse
 import json
@@ -142,7 +128,6 @@ def main():
     plt.close(fig)
     print(path)
 
-    # --- the archive alone, all terms: his Fig. 3 in one figure
     if args.archive:
         aterms = [t for t in TERMS + ["RANDOM"] if (args.archive / f"ADVERB_{t}_SEED_100_results").exists()]
         fig, axes = plt.subplots(2, 3, figsize=(14, 7), sharex=True, sharey=True)

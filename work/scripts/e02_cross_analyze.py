@@ -1,27 +1,6 @@
-"""E02.3 analysis: how each persona rates every persona's evolved robots (thesis-notes/agent/E02.3 design.md).
+"""E02.3 analysis: own-population preference from the cross-evaluation logs.
 
-    .venv/bin/python scripts/e02_cross_analyze.py                 # logs of e02_cross_eval.py, no model needed
-    .venv/bin/python scripts/e02_cross_analyze.py --boot 500      # quicker
-
-Reads out/E02.3/<model>/<run>/calls*.jsonl of stage 1 (--gen0, final robots against generation 0) and stage 2
-(--h2h, head to head). Score of one judge on one robot pair, from its two screen orders: 1 if both pick robot a (the
-evolved robot in stage 1, the first population's robot in stage 2), 0 if both pick b, 0.5 if they disagree or an
-answer doesn't parse. Soft score: p(a) from the answer token's probabilities, averaged over the two orders.
-
-Stage 1, with W[J, P] = judge J's mean score on population P's robots and the 8 story judges and populations:
-  D_P      W[P, P] minus the mean of the other story judges on P (claim A as designed: population effects cancel)
-  D_int    the judge x population interaction at [P, P]: W with judge and population means removed. Also removes a
-           judge's general leniency, which D keeps (a judge that likes every evolved robot gets D > 0)
-  type     interaction at [P, partner] (the other story of P's type) vs its mean over the other types' populations
-  B_P      W[P, P] minus the mean of W[P, Q] over the other story populations (claim B)
-  size     own-population effect from a linear model with judge and population effects, then also with each judge's
-           own slope on the voxel difference (robot a minus robot b): how much of the effect is a taste for size
-Stage 2: H[J; P vs Q] = judge J's mean score on P's robots against Q's. Owner contrast H[P] - H[Q] > 0 means each owner
-favours its own robots. Null: neutral judging neutral against its noise references (ga1, ga2) should give 0.5.
-
-CIs: bootstrap over seeds, then robot pairs within each drawn seed; one draw serves every judge and population
-(paired design). p-values for D and D_int: judge labels shuffled among the story judges within each robot pair.
-Writes markdown to stdout and scores.csv plus figures to out/analysis/E02.3/.
+    uv run python scripts/e02_cross_analyze.py [--boot 500]
 """
 import argparse
 import csv
@@ -32,8 +11,8 @@ from pathlib import Path
 import numpy as np
 
 WORK = Path(__file__).resolve().parents[1]
-STORIES = ["child-3", "child-4", "adult-1", "adult-2", "artist-1", "artist-2", "engineer-3", "engineer-4"]  # as in
-JUDGES = STORIES + ["neutral"]                                                                            # e02_cross_eval
+STORIES = ["child-3", "child-4", "adult-1", "adult-2", "artist-1", "artist-2", "engineer-3", "engineer-4"]
+JUDGES = STORIES + ["neutral"]
 POPS = STORIES + ["neutral", "neutral_ga1", "neutral_ga2", "random"]
 GA = ["neutral_ga1", "neutral_ga2"]
 INK, INK2, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#8a8985", "#e4e3df", "#fcfcfb"
@@ -47,10 +26,7 @@ PARTNER = [next(q for q in range(8) if q != j and kind(STORIES[q]) == kind(STORI
 OTHER_TYPES = [[q for q in range(8) if kind(STORIES[q]) != kind(STORIES[j])] for j in range(8)]
 
 
-# ── Calls to scores ─────────────────────────────────────────────────────────
-
 def load_calls(run_dir):
-    """The last good call per (unit, judge, order), from every calls*.jsonl of a run."""
     files = sorted(run_dir.glob("calls*.jsonl"))
     if not files:
         sys.exit(f"no calls*.jsonl in {run_dir}")
@@ -79,7 +55,6 @@ def p_a(r):
 
 
 def score_pairs(calls, pairs_file):
-    """One row per (robot pair, judge) with both orders logged; prints how many expected pairs are missing."""
     rows = []
     for (unit, judge, order), r0 in calls.items():
         r1 = calls.get((unit, judge, 1))
@@ -90,7 +65,7 @@ def score_pairs(calls, pairs_file):
             score, pattern = 0.5, "unparsed"
         elif a0 == a1:
             score, pattern = float(a0), "consistent"
-        else:  # order 0 shows a on top, order 1 shows b on top
+        else:
             score, pattern = 0.5, "top/top" if r0["selection"] == "top" else "bottom/bottom"
         rows.append({"stage": r0["stage"], "seed": r0["seed"], "index": r0["index"], "unit": unit,
                      "pop_a": r0["pop_a"], "pop_b": r0["pop_b"], "judge": judge, "score": score,
@@ -105,14 +80,11 @@ def score_pairs(calls, pairs_file):
     return rows
 
 
-# ── Resampling ──────────────────────────────────────────────────────────────
-
 def draw(ns, n, rng):
     return rng.integers(0, ns, ns), rng.integers(0, n, (ns, n))
 
 
 def apply(arr, d):
-    """arr[seed, ..., index] under a draw: the drawn seeds, then the drawn robot indices within each."""
     seeds, idx = d
     sub = arr[seeds]
     idx = idx.reshape((len(seeds),) + (1,) * (arr.ndim - 2) + (idx.shape[1],))
@@ -120,7 +92,6 @@ def apply(arr, d):
 
 
 def bootstrap(arrays, fn, n_boot, rng):
-    """Point estimate and 95% percentile CI of every entry of fn(*arrays), arrays resampled together."""
     point = fn(*arrays)
     ns, n = arrays[0].shape[0], arrays[0].shape[-1]
     draws = []
@@ -131,10 +102,7 @@ def bootstrap(arrays, fn, n_boot, rng):
     return point, ci
 
 
-# ── Stage 1 ─────────────────────────────────────────────────────────────────
-
 def gen0_arrays(rows, key):
-    """S[seed, judge, population, robot index] of scores, V[seed, population, robot index] of voxel differences."""
     seeds = sorted({r["seed"] for r in rows})
     n = max(r["index"] for r in rows) + 1
     S = np.full((len(seeds), len(JUDGES), len(POPS), n), np.nan)
@@ -149,7 +117,6 @@ def gen0_arrays(rows, key):
 
 
 def stage1(S):
-    """Every stage-1 measure from S[seed, judge, population, index]."""
     W = S.mean(axis=(0, 3))
     s_idx = [POPS.index(p) for p in STORIES]
     Ws = W[:8][:, s_idx]
@@ -173,7 +140,6 @@ def stage1(S):
 
 
 def permutation(S, n_perm, rng):
-    """One-sided p-values for D and D_int: story judges' labels shuffled within each robot pair."""
     obs = stage1(S)
     keys = ["D", "D pooled", "Dint", "Dint pooled"]
     hits = {k: np.zeros_like(np.asarray(obs[k], float)) for k in keys}
@@ -187,11 +153,9 @@ def permutation(S, n_perm, rng):
 
 
 def size_model(S, V):
-    """Own-population coefficient of a linear model of the score (story judges on story populations), with judge and
-    population effects; then also with one voxel-difference slope per judge. Also the mean of those slopes."""
     s_idx = [POPS.index(p) for p in STORIES]
-    y = S[:, :8][:, :, s_idx]                                       # seed, judge, population, index
-    dv = np.broadcast_to(V[:, s_idx][:, None], y.shape) / 10        # per 10 voxels
+    y = S[:, :8][:, :, s_idx]
+    dv = np.broadcast_to(V[:, s_idx][:, None], y.shape) / 10
     J = np.broadcast_to(np.arange(8)[None, :, None, None], y.shape)
     P = np.broadcast_to(np.arange(8)[None, None, :, None], y.shape)
     y, dv, J, P = y.ravel(), dv.ravel(), J.ravel(), P.ravel()
@@ -203,10 +167,7 @@ def size_model(S, V):
     return {"own": b0[0], "own | size": b1[0], "size slope": b1[-8:].mean()}
 
 
-# ── Stage 2 ─────────────────────────────────────────────────────────────────
-
 def h2h_arrays(rows, key):
-    """A[seed, k, index] for every (P, Q, judge) k, in a fixed order."""
     seeds = sorted({r["seed"] for r in rows})
     n = max(r["index"] for r in rows) + 1
     ks = sorted({(r["pop_a"], r["pop_b"], r["judge"]) for r in rows},
@@ -228,15 +189,13 @@ def stage2(A, ks):
     at = {k: i for i, k in enumerate(ks)}
     pairs = list(dict.fromkeys((p, q) for p, q, _ in ks))
     contrast = np.array([H[at[p, q, owner(p)]] - H[at[p, q, owner(q)]] if owner(p) != owner(q)
-                         else H[at[p, q, owner(p)]] - 0.5 for p, q in pairs])  # one owner: the null, H - 0.5
+                         else H[at[p, q, owner(p)]] - 0.5 for p, q in pairs])
     real = np.array([owner(p) != owner(q) for p, q in pairs])
     story_pairs = [i for i, (p, q) in enumerate(pairs) if "neutral" not in (owner(p), owner(q))]
     return {"H": H, "contrast": contrast, "contrast pooled": contrast[real].mean(),
             "contrast stories": contrast[story_pairs].mean(),
             "contrast vs neutral": np.nanmean([c for (p, q), c in zip(pairs, contrast) if owner(q) == "neutral"])}
 
-
-# ── Output ──────────────────────────────────────────────────────────────────
 
 def f(x, d=2):
     return f"{x:+.{d}f}" if x < 0 or x > 0 else f"{0:.{d}f}"
@@ -260,7 +219,6 @@ def judge_table(rows):
     for j in JUDGES:
         mine = [r for r in rows if r["judge"] == j]
         share = lambda p: sum(r["pattern"] == p for r in mine) / len(mine)
-        # reply length: median split of the pairs by mean tokens of their two calls
         med = np.median([r["tokens"] for r in mine])
         cons = lambda rs: sum(r["pattern"] == "consistent" for r in rs) / len(rs)
         out.append([j, len(mine), f"{share('consistent'):.2f}", f"{share('top/top'):.2f}",
@@ -292,7 +250,7 @@ def plot_matrices(W, I, path):
     im = a1.imshow(W, cmap=seq, vmin=0, vmax=1)
     for (j, p), v in np.ndenumerate(W):
         a1.text(p, j, f"{v:.2f}", ha="center", va="center", fontsize=7, color="white" if v > 0.6 else INK)
-    for j in range(len(JUDGES)):  # own population
+    for j in range(len(JUDGES)):
         a1.add_patch(Rectangle((POPS.index(JUDGES[j]) - 0.5, j - 0.5), 1, 1, fill=False, ec=INK, lw=1.6))
     a1.set_xticks(range(len(POPS)), [p.replace("neutral_", "") for p in POPS], rotation=45, ha="right")
     a1.set_yticks(range(len(JUDGES)), JUDGES)
@@ -365,8 +323,6 @@ def plot_effects(p1, c1, pairs, p2, c2, path):
     plt.close(fig)
 
 
-# ── Main ────────────────────────────────────────────────────────────────────
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="gemma-4-12b-it-Q4_K_M")
@@ -386,7 +342,6 @@ def main():
         w.writeheader()
         w.writerows(rows1 + rows2)
 
-    # ── stage 1
     S, V, seeds = gen0_arrays(rows1, "score")
     print(f"## Stage 1: final robots against generation 0 ({args.gen0})\n")
     print(f"{len(rows1)} judged pairs ({len(seeds)} seeds × {len(JUDGES)} judges × {len(POPS)} populations × "
@@ -402,7 +357,7 @@ def main():
            for i, j in enumerate(JUDGES)])
 
     print("### Selection visible to the judge (H3-1): VLM populations minus random\n")
-    Wseed = S.mean(axis=3)  # seed, judge, population
+    Wseed = S.mean(axis=3)
     vlm = [POPS.index(p) for p in POPS if p != "random"]
     above = (Wseed[:, :, vlm].mean(2) > Wseed[:, :, POPS.index("random")]).sum(0)
     table(["Judge", "W on VLM pops", "W on random", "Difference [CI]", "Seeds above"],
@@ -447,7 +402,6 @@ def main():
            for k in ("D pooled", "Dint pooled", "B pooled", "same-cross pooled")])
     plot_matrices(W, p1["I"], args.out / "stage1_matrices.png")
 
-    # ── stage 2
     if rows2:
         A, ks = h2h_arrays(rows2, "score")
         print(f"## Stage 2: head to head ({args.h2h})\n")

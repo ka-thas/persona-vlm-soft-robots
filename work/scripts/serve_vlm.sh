@@ -2,7 +2,7 @@
 # Start the local VLM server for one model on llama.cpp b11574, http://127.0.0.1:8080. Extra arguments go to `llama serve`.
 #   scripts/serve_vlm.sh gemma-3-12b
 # Install llama.cpp with: curl -LsSf https://llama.app/install.sh | LLAMA_VERSION=b11574 sh
-# Models live in ~/models/<hf repo>/ (4-bit Q4_K_M weights + vision projector; hashes in thesis-notes/Model files.md).
+# Models live in ~/models/<hf repo>/ (Q4_K_M weights + vision projector).
 M=~/models
 case "$1" in
   gemma-3-12b)  W=lmstudio-community/gemma-3-12b-it-GGUF/gemma-3-12b-it-Q4_K_M.gguf

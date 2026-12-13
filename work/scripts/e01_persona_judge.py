@@ -1,12 +1,6 @@
-"""E01: persona-conditioned judging of archived tournament pairs (thesis-notes/agent/E01 Persona judge study.md).
+"""E01: persona-conditioned judging of archived tournament pairs.
 
-Every pair is judged in every persona condition and both screen orders, with the archived images and Miyazaki's
-prompt for the pair's term (role lines replaced per persona, see thesis/personas.py). Calls are appended to
-out/E01/<model>/<run>/calls.jsonl. Re-running resumes, and the pair sample is prefix-stable: a larger --per-term
-keeps the earlier pairs and adds new ones. Needs `scripts/serve_vlm.sh` running.
-
-    mise exec -- uv run python scripts/e01_persona_judge.py --run E01.1 --terms adorably --per-term 20
-    mise exec -- uv run python scripts/e01_persona_judge.py --run E01.2 --per-term 40
+    uv run python scripts/e01_persona_judge.py --run E01.2 --per-term 40
 """
 import argparse
 import glob
@@ -27,14 +21,12 @@ NAME = re.compile(r"ADVERB_(\w+?)_SEED_(\d+)_results/.*generation(\d+)/.*_llm_ou
 
 
 def sample_pairs(term, n, seed):
-    """First `n` of a fixed shuffle of the term's archived order-0 outputs, as paths relative to miyazaki/."""
     files = sorted(glob.glob(f"ADVERB_{term}_SEED_*_results/*_llmOutputs/*/*_llm_output_*_0.json", root_dir=ARCHIVE))
     random.Random(f"{seed}:{term}").shuffle(files)
     return files[:n]
 
 
 def pair_info(rel0):
-    """Run seed, generation, tournament and the two robot ids (top, bottom of the order-0 image) of an archived pair."""
     term, run_seed, gen, k = NAME.search(rel0).groups()
     exp = f"ADVERB_{term}_SEED_{run_seed}"
     hist = json.load(open(ARCHIVE / f"{exp}_results/{exp}_tournamentHistories/{exp}_generation{gen}/{exp}_tournament_history.json"))
@@ -58,7 +50,6 @@ def main():
     if log.exists():
         done = {(r["pair"], r["persona"], r["order"]) for r in map(json.loads, open(log)) if "error" not in r}
 
-    # interleave terms so a stopped run is balanced across them
     samples = {t: sample_pairs(t, args.per_term, args.sample_seed) for t in args.terms}
     pairs = [(t, samples[t][i]) for i in range(args.per_term) for t in args.terms]
     for k, (term, rel0) in enumerate(pairs):

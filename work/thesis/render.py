@@ -1,16 +1,4 @@
-"""Draw VLM input images from EvoGym point positions: a red robot on visible ground, camera locked vertically.
-
-Miyazaki's colour renderer is not in his repo, and EvoGym's own renderer cannot draw the robot in one colour while
-keeping the ground (ground and rigid voxels share a colour). So the robot is drawn here as one polygon per voxel.
-The poses match his archived MP4s frame for frame (thesis-notes/agent/VLM input rendering.md).
-
-The camera keeps a fixed scale and keeps the ground line at a fixed height, so size and vertical motion stay
-visible. Horizontally it follows the robot by default; tick marks fixed to the ground show movement along it.
-A fully fixed camera (track_x=False) lets fast robots leave the frame, which Gemma 4 misread as falling over.
-
-Layout follows Miyazaki's makeShot/makeConcat/makeInput: 165 px frames, 4 px black gaps and border per row,
-two rows (top, bottom) 50 px apart on white.
-"""
+"""Draw VLM input images from EvoGym point positions: a red robot on visible ground."""
 import math
 from dataclasses import dataclass
 
@@ -20,26 +8,20 @@ from PIL import Image, ImageDraw, ImageOps
 
 @dataclass(frozen=True)
 class Camera:
-    frame_px: int = 165            # square frame size
-    view: float = 12.0             # frame width in voxels; fixed, so robots keep their true relative size
-    ground_row: float = 0.82       # ground line height, as a fraction of the frame from the top
-    track_x: bool = True           # follow the robot's mean x; False: fixed at its start position
-    ground: bool = True            # False: no ground, only the robot (closest to Miyazaki's archived look)
-    tick: float = 2.0              # voxels between ground tick marks; 0: no ticks
+    frame_px: int = 165
+    view: float = 12.0
+    ground_row: float = 0.82
+    track_x: bool = True
+    ground: bool = True
+    tick: float = 2.0
     robot_color: tuple = (255, 0, 0)
     background: tuple = (255, 255, 255)
     ground_color: tuple = (150, 150, 150)
     tick_color: tuple = (90, 90, 90)
-    supersample: int = 4           # anti-aliasing factor
+    supersample: int = 4
 
 
 def voxel_quads(body):
-    """Corner point indices [tl, tr, br, bl] of every voxel, in the order EvoGym creates the robot's points.
-
-    Mirrors ObjectCreator.cpp: voxels are visited row by row from the top, and a corner reuses a point from a
-    connected neighbour (top, left or right, bottom, then diagonal) before making a new one. Voxels that touch
-    only at a corner, with no shared neighbour, get separate points there.
-    """
     body = np.asarray(body)
     h, w = body.shape
     filled = body != 0
@@ -79,7 +61,6 @@ def voxel_quads(body):
 
 
 def frame(pos, quads, cx, camera=Camera(), ground_y=1.0):
-    """One frame: the robot's points `pos` (2, n), camera centred on world x `cx`, ground surface at `ground_y`."""
     ss = camera.supersample
     size = camera.frame_px * ss
     s = size / camera.view
@@ -100,7 +81,6 @@ def frame(pos, quads, cx, camera=Camera(), ground_y=1.0):
 
 
 def strip(run, camera=Camera()):
-    """One robot's row: a frame per snapshot of `run` (a sim.Run), 4 px black gaps and border as in makeConcat."""
     frames = [frame(pos, run.quads, pos[0].mean() if camera.track_x else run.x0, camera) for pos in run.poses]
     gap = 4
     row = Image.new("RGB", (len(frames) * (camera.frame_px + gap) - gap, camera.frame_px), (0, 0, 0))
@@ -110,19 +90,12 @@ def strip(run, camera=Camera()):
 
 
 FOCUS = {
-    # Miyazaki's instruction without "while maintaining constant size", which no longer holds
     "shape": "- Focus only on how the object's shape changes over time.",
-    # also asks the model to use the movement the new images show; changes the task, not only the description
     "move": "- Consider both how the object's shape changes over time and how it moves along the ground.",
 }
 
 
 def image_description(camera=Camera(), focus="shape", n_frames=4):
-    """The prompt's "## Image Description" section for images drawn with `camera`, replacing Miyazaki's.
-
-    His claims that the object is centred, never rotates and keeps a constant size are false for these images.
-    `focus=None` leaves out the last line (FOCUS), for templates that place it themselves (thesis/prompt.py).
-    """
     steps = ", ".join(["t"] + [f"t+{k}" for k in range(1, n_frames)])
     lines = [
         "## Image Description",
@@ -155,7 +128,6 @@ def image_description(camera=Camera(), focus="shape", n_frames=4):
 
 
 def with_description(prompt, camera=Camera(), focus="shape"):
-    """Miyazaki's `prompt` with its Image Description section replaced to match `camera`; everything else unchanged."""
     start, end = prompt.find("## Image Description"), prompt.find("## Step-by-Step Analysis Process")
     if start < 0 or end < start:
         raise ValueError("prompt does not contain Miyazaki's Image Description section")
@@ -163,7 +135,6 @@ def with_description(prompt, camera=Camera(), focus="shape"):
 
 
 def pair(top, bottom, camera=Camera()):
-    """The VLM input for one comparison: `top` and `bottom` robots (sim.Run) as two rows, 50 px apart as in makeInput."""
     rows = [strip(top, camera), strip(bottom, camera)]
     gap = 50
     out = Image.new("RGB", (rows[0].width, 2 * rows[0].height + gap), (255, 255, 255))

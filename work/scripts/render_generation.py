@@ -1,11 +1,6 @@
-"""Render every robot of a saved generation, e.g. the final one, which the GA never judges and so never draws.
+"""Render every robot of a saved generation with the run's camera.
 
-    uv run python scripts/render_generation.py out/evolve/smoke_vlm                  # last saved generation
-    uv run python scripts/render_generation.py out/evolve/smoke_vlm --generation 0 1
-
-Re-simulates each genotype from generations/gen_XXX.json with the run's camera (settings.json), so the strips look
-exactly like the rows the VLM was shown. Writes robots/gen_XXX/idNN.png (one strip per robot) and robots/gen_XXX.png
-(all strips in a labelled grid, ordered by id).
+    uv run python scripts/render_generation.py out/evolve/<run> [--generation 0 1]
 """
 import argparse
 import json
@@ -36,7 +31,7 @@ def render_generation(run_dir, generation, camera):
         g = genome.Genome(row["genotype"])
         run = sim.simulate(g.body, g.actuator_phases)
         moved = float(run.x[-1] - run.x0)
-        if abs(moved - row["displacement_x"]) > 1e-6:  # the simulation is deterministic, so this means a mismatch
+        if abs(moved - row["displacement_x"]) > 1e-6:
             raise RuntimeError(f"gen {generation} id {row['id']}: displacement {moved} != saved {row['displacement_x']}")
         strip = render.strip(run, camera)
         strip.save(out / f"id{row['id']:02d}.png")

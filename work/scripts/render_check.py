@@ -1,11 +1,6 @@
-"""Check thesis.sim and thesis.render against Miyazaki's code on one archived generation, and write a sample pair image.
+"""Check thesis.sim and thesis.render against Miyazaki's evaluate() on one archived generation.
 
-1. sim.simulate() gives bit-identical point positions to Miyazaki's evaluate() loop (copied below without the viewer).
-2. render.voxel_quads() puts every voxel's corners on the right points at t = 0.
-3. Writes out/render_check/pair_<a>_<b>.png and the matching prompt for a look by eye.
-
-usage: uv run python scripts/render_check.py [generation json] [--robots N]
-default json: the full archive's weirdly / seed 100 / generation 49 (the Mac has only adorably_100/…_generation0.json)
+    uv run python scripts/render_check.py [generation json] [--robots N]
 """
 import argparse
 import json
@@ -29,7 +24,6 @@ OUT = REPO / "work" / "out" / "render_check"
 
 
 def miyazaki_poses(body, phases):
-    """lib/evaluate.py's simulation loop, verbatim apart from the viewer, recording the robot's points every step."""
     world = EvoWorld.from_json(str(sim.ENVIRONMENT))
     world.add_from_array(name="robot", structure=body, x=config.POSITION[0], y=config.POSITION[1])
     s = EvoSim(world)
@@ -61,7 +55,6 @@ for k, ind in enumerate(pop):
     for step, pos in zip(run.snapshot_steps, run.poses):
         assert np.array_equal(pos, ref[step]), f"robot {k}: poses differ from Miyazaki's at step {step}"
     assert np.array_equal(run.x, [p[0].mean() for p in ref]), f"robot {k}: x trajectory differs"
-    # corners at t = 0: voxel (row, col) spans x0 + col .. +1, y0 + (h-1-row) .. +1
     world = EvoWorld.from_json(str(sim.ENVIRONMENT))
     world.add_from_array(name="robot", structure=body, x=sim.POSITION[0], y=sim.POSITION[1])
     s = EvoSim(world)
@@ -74,7 +67,7 @@ for k, ind in enumerate(pop):
     runs.append(run)
 print(f"{len(runs)} robots: poses bit-identical to Miyazaki's evaluate(), voxel corners correct")
 
-a, b = 0, int(np.argmax([abs(r.x[-1] - r.x0) for r in runs]))  # robot 0 against the one that travels furthest
+a, b = 0, int(np.argmax([abs(r.x[-1] - r.x0) for r in runs]))
 OUT.mkdir(parents=True, exist_ok=True)
 render.pair(runs[a], runs[b]).save(OUT / f"pair_{a}_{b}.png")
 (OUT / "prompt.txt").write_text(render.with_description(config.PROMPT))

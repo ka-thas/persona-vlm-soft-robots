@@ -1,12 +1,7 @@
-"""Evolve robots with a VLM (or random) judge as the selection operator. See thesis/ga.py for the algorithm.
+"""Evolve robots with a VLM or random judge.
 
-    uv run python scripts/evolve.py --term dynamically --persona child --seed 100 --generations 15
-    uv run python scripts/evolve.py --prompt v1 --persona child ...   # template work/prompts/v1.md
-    uv run python scripts/evolve.py --judge random --generations 2          # no VLM server needed
-    uv run python scripts/evolve.py --seed 100 --ga-seed 1 ...              # generation 0 of seed 100, other GA draws
-
-Output goes to out/evolve/<name>/ (default name: <term>_<persona>_<judge>_s<seed>, with _<prompt> added for templates). Running the same command
-again resumes an interrupted run from its last finished generation.
+    uv run python scripts/evolve.py --prompt v1 --term adorably --persona child-3 --seed 100 --generations 20
+    uv run python scripts/evolve.py --judge random --seed 100 --generations 20
 """
 import argparse
 import sys

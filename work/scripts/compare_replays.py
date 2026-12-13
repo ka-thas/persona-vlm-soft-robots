@@ -1,7 +1,6 @@
-"""Compare archive replays across models: one row per model in out/replay/<model>/<name>/calls.jsonl.
+"""Compare archive replays across models.
 
-    mise exec -- uv run python scripts/compare_replays.py            # name n4_s0
-    mise exec -- uv run python scripts/compare_replays.py --name n4_s0
+    uv run python scripts/compare_replays.py --name n4_s0
 """
 import argparse
 import json
@@ -16,7 +15,6 @@ def row(log):
     sel = {k: (r["selection"] or "").strip().lower() for k, r in calls.items()}
     pairs = [p for p, o in calls if o == 0 and (p, 1) in calls]
     consistent = [p for p in pairs if {sel[(p, 0)], sel[(p, 1)]} == {"top", "bottom"}]
-    # p(top) normalised over the two answers; "decisive" = the model puts at least 95% on one answer
     p = [r["p_top"] / (r["p_top"] + r["p_bottom"]) for r in calls.values() if r["p_top"] is not None and r["p_top"] + r["p_bottom"] > 0]
     return {
         "calls": len(calls),

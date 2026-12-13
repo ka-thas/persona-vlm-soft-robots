@@ -1,11 +1,6 @@
-"""Replay archived tournament pairs from Miyazaki's runs through the local VLM server and compare with the archived choices.
+"""Replay archived tournament pairs through the local VLM and compare with Miyazaki's choices.
 
-Samples `--per-term` accepted pairs per term (both screen orders) and appends every call to
-out/replay/<model>/<name>/calls.jsonl, where <model> is the weights file the server reports.
-Re-running with the same arguments resumes: calls already in the log are skipped. Needs `scripts/serve_vlm.sh` running.
-
-    mise exec -- uv run python scripts/replay_archive.py --per-term 4 --sample-seed 0
-    mise exec -- uv run python scripts/replay_archive.py --per-term 4 --sample-seed 0 --summary-only --model gemma-3-12b-it-Q4_K_M
+    uv run python scripts/replay_archive.py --per-term 4 --sample-seed 0
 """
 import argparse
 import glob
@@ -23,7 +18,6 @@ TERMS = ["adorably", "weirdly", "solemnly", "dynamically", "motionlessly"]
 
 
 def sample_pairs(per_term, seed):
-    """Archived output JSONs of screen order 0, `per_term` per term, as paths relative to miyazaki/."""
     rng = random.Random(seed)
     pairs = []
     for term in TERMS:
@@ -33,7 +27,7 @@ def sample_pairs(per_term, seed):
 
 
 def archived_image(arch):
-    # input_filepath is relative to miyazaki/code at run time; the archive keeps results/ contents directly under miyazaki/
+    # archived paths are relative to miyazaki/code
     return ARCHIVE / arch["input_filepath"].split("results/", 1)[1]
 
 
@@ -88,7 +82,6 @@ def main():
                 if (rel0, order) in done:
                     continue
                 arch = json.load(open(ARCHIVE / rel))
-                # the archived prompt and seed are the ones Miyazaki's run used for this call
                 r = vlm.judge(archived_image(arch), arch["prompt"], log, url=args.url, seed=arch["seed"],
                               meta={"term": term, "pair": rel0, "order": order, "archived": arch["selection"]})
                 print(f"[{k + 1}/{len(pairs)}] {term:12s} order {order}  archived {arch['selection']:6s} "

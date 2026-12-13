@@ -1,7 +1,4 @@
-"""Client for a local llama.cpp server (`llama serve`) that judges one image and returns the answer with its token probabilities.
-
-Every call is appended to a JSONL log, including failed and unparsable ones, so rejected attempts are never lost.
-"""
+"""Client for a local llama.cpp server: one pairwise judgment with answer-token probabilities, logged to JSONL."""
 import base64
 import json
 import math
@@ -15,23 +12,16 @@ ANSWERS = ("top", "bottom")
 
 
 def server_info(url=DEFAULT_URL):
-    """Build and model of the running server, recorded with every call."""
     props = json.load(urllib.request.urlopen(f"{url}/props"))
     return {"build": props.get("build_info"), "model_path": props.get("model_path")}
 
 
 def parse_selection(text):
-    """Miyazaki's rule: the last double-quoted string in the reply, or None."""
     matches = re.findall(r'"([^"]*)"', text)
     return matches[-1] if matches else None
 
 
 def answer_probs(tokens):
-    """Probabilities of "top" and "bottom" at the last answer token of the reply.
-
-    Spellings that differ only in case, spaces, quotes or asterisks ("Top", " top", "*top") are summed.
-    Returns (p_top, p_bottom, index of the answer token) or (None, None, None) if no answer token is found.
-    """
     for i in range(len(tokens) - 1, -1, -1):
         if _norm(tokens[i]["token"]) in ANSWERS:
             p = {a: 0.0 for a in ANSWERS}
@@ -49,14 +39,8 @@ def _norm(token):
 
 def judge(image_path, prompt, log_path, *, url=DEFAULT_URL, temperature=0.0, top_p=0.95, seed=42,
           max_tokens=4096, top_logprobs=20, thinking=False, meta=None):
-    """Ask the VLM about one image and log the call. `meta` is stored with the record (e.g. term, pair id, screen order).
-
-    Prompt caching is off: a prompt the server has already seen is only partly recomputed, which changes the
-    numerics enough to flip answers at temperature 0 (see thesis-notes/Inference determinism.md).
-    Thinking is off by default: llama-server switches it on for models whose chat template supports it (e.g. Gemma 4),
-    and the thinking then replaces the prompt's own step-by-step reasoning.
-    """
     b64 = base64.b64encode(Path(image_path).read_bytes()).decode()
+    # prompt caching and thinking both make temperature-0 answers vary
     params = {"temperature": temperature, "top_p": top_p, "seed": seed, "max_tokens": max_tokens,
               "logprobs": True, "top_logprobs": top_logprobs, "cache_prompt": False,
               "chat_template_kwargs": {"enable_thinking": thinking}}
@@ -76,7 +60,7 @@ def judge(image_path, prompt, log_path, *, url=DEFAULT_URL, temperature=0.0, top
         p_top, p_bottom, idx = answer_probs(tokens)
         rec.update(
             text=text,
-            reasoning=choice["message"].get("reasoning_content"),  # separate "thinking" output, if the model has one
+            reasoning=choice["message"].get("reasoning_content"),
             selection=parse_selection(text),
             p_top=p_top,
             p_bottom=p_bottom,
@@ -85,7 +69,7 @@ def judge(image_path, prompt, log_path, *, url=DEFAULT_URL, temperature=0.0, top
             usage=resp.get("usage"),
             tokens_per_second=resp.get("timings", {}).get("predicted_per_second"),
         )
-    except Exception as e:  # log the failure too, then re-raise
+    except Exception as e:
         rec["error"] = repr(e)
         raise
     finally:

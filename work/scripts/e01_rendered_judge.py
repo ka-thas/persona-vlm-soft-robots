@@ -1,20 +1,6 @@
-"""E01.3: persona-conditioned judging of pairs drawn with our renderer, judged with a prompt template.
+"""E01.3: persona-conditioned judging of rendered generation-0 pairs.
 
-Option (a) of thesis-notes/agent/Richer persona descriptions.md: the same input as E02 (thesis/render.py images,
-`--prompt v1` with persona files from prompts/personas/), so label personas, life-story personas and the
-neutral/paraphrase floor are compared on exactly what the GA shows the VLM.
-
-Robots: Miyazaki's generation 0 for each population seed (the GA's own initial population, unselected and varied).
-Pairs: two robots of the same population, as in a GA tournament. The pair sample is prefix-stable (a larger
---per-term keeps the earlier pairs) and the same robot pairs are used for every term. Every pair is judged in every
-persona condition and both screen orders. Calls are appended to out/E01/<model>/<run>/calls.jsonl, the pair images
-go to out/E01/<model>/<run>/images/. Re-running resumes. Analyse with scripts/e01_analyze.py --run <run>.
-Needs `scripts/serve_vlm.sh` running.
-
-    mise exec -- uv run python scripts/e01_rendered_judge.py --run E01.3 --per-term 100 --terms dynamically weirdly
-
---grid and --view (E04) change the body grid and the camera's frame width in voxels. Only the defaults (7, 12)
-give Miyazaki's generation 0.
+    uv run python scripts/e01_rendered_judge.py --run E01.3 --per-term 100 --terms dynamically weirdly
 """
 import argparse
 import itertools
@@ -28,18 +14,16 @@ OUT = WORK / "out" / "E01"
 sys.path.insert(0, str(WORK))
 from thesis import ga, genome, prompt, render, sim, vlm  # noqa: E402
 
-PERSONAS = ["neutral", "paraphrase", "child", "child-1", "child-2", "neutral_long"]  # add engineer engineer-1 engineer-2 via --personas
-POPULATION_SEEDS = [100, 200, 300, 400, 500]  # Miyazaki's seeds
+PERSONAS = ["neutral", "paraphrase", "child", "child-1", "child-2", "neutral_long"]
+POPULATION_SEEDS = [100, 200, 300, 400, 500]
 
 
 def populations(seeds, size, width=genome.WIDTH):
-    """{seed: genomes of generation 0}, built exactly as ga.run does, so at width 7 they equal Miyazaki's archive."""
     defaults = ga.Settings()
     return {s: genome.random_population(size, random.Random(s), defaults.mutation_rate, width) for s in seeds}
 
 
 def sample_pairs(seeds, size, n, sample_seed):
-    """First `n` of a fixed shuffle: (population seed, top id in order 0, bottom id in order 0), seeds interleaved."""
     per_seed = []
     for s in seeds:
         rng = random.Random(f"{sample_seed}:{s}")
@@ -72,7 +56,6 @@ def main():
     ap.add_argument("--images-only", action="store_true", help="render the pair images and stop (no VLM)")
     args = ap.parse_args()
 
-    # fail before any VLM call if a persona file or the template is missing
     camera, focus = render.Camera(view=args.view), "shape"
     prompts = {(t, p): prompt.build(t, p, camera, focus, version=args.prompt) for t in args.terms for p in args.personas}
 
@@ -87,7 +70,7 @@ def main():
     size = ga.Settings().population
     pops = populations(args.population_seeds, size, args.grid)
     pairs = sample_pairs(args.population_seeds, size, args.per_term, args.sample_seed)
-    runs = {}  # (seed, id) -> sim.Run, simulated on first use
+    runs = {}
 
     def robot(seed, rid):
         if (seed, rid) not in runs:
@@ -95,7 +78,6 @@ def main():
             runs[(seed, rid)] = sim.simulate(g.body, g.actuator_phases)
         return runs[(seed, rid)]
 
-    # each robot pair is judged for every term before the next pair, so a stopped run is balanced across terms
     for k, (seed, a, b) in enumerate(pairs):
         info = {"pop_seed": seed, "id_top0": a, "id_bottom0": b, "grid": args.grid, "view": args.view,
                 "traits_A": traits(pops[seed][a]), "traits_B": traits(pops[seed][b])}

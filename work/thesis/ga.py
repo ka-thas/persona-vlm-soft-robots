@@ -1,33 +1,4 @@
-"""Genetic algorithm with a VLM as the selection operator, following Miyazaki's main.py.
-
-One generation:
-
-1. Simulate every robot (thesis/sim.py) and save the population with its traits.
-2. Breed the next population, two children at a time:
-   a. Choose each parent by a tournament: draw two different robots and show the pair to the judge in both row
-      orders (A on top, then B on top). The winner counts only if the two answers agree. If they disagree,
-      draw a new pair, as Miyazaki does; after 101 attempts, take one of the last pair at random.
-   b. With probability `crossover_rate`, cross the two parents over; then mutate both children (thesis/genome.py).
-3. The children replace the whole population (no elitism).
-
-Differences from Miyazaki's code:
-- Every judge call is logged to calls.jsonl and every tournament attempt to tournaments.jsonl, rejected ones
-  included. His retries overwrote the rejected attempts.
-- The last population is not bred: its children would never be evaluated.
-- judge="random" is the RANDOM baseline, whose code is not in his repo.
-- Images come from our renderer (thesis/render.py), with the prompt's image description to match.
-- The prompt can be Miyazaki's or one of our templates (thesis/prompt.py).
-- A run can be stopped and resumed; it continues from the last finished generation.
-- `ga_seed` gives the draws after generation 0 their own random stream, so several runs can share one generation 0.
-
-Output in `out_dir`:
-    settings.json, prompt.txt      what was run
-    generations/gen_000.json …     each population: genotype and traits per robot
-    tournaments.jsonl              one line per tournament attempt
-    calls.jsonl                    one line per VLM call (thesis/vlm.py)
-    images/gen_000/…png            the pair images shown to the VLM
-    state.json                     where to resume
-"""
+"""Genetic algorithm with a VLM judge as tournament selection, after Miyazaki's main.py."""
 import json
 import random
 from dataclasses import asdict, dataclass, field
@@ -41,32 +12,31 @@ from thesis import genome, prompt, render, sim, vlm
 @dataclass
 class Settings:
     term: str = "adorably"
-    prompt_version: str = "miyazaki"         # "miyazaki" or a template in work/prompts/ (thesis/prompt.py)
-    persona: str = "neutral"                 # thesis/personas.py for "miyazaki", else work/prompts/personas/
-    judge: str = "vlm"                       # "vlm" or "random"
-    seed: int = 100                          # Miyazaki's seeds: 100, 200, 300, 400, 500
-    ga_seed: int | None = None               # own random stream after generation 0 (genome.breeding_rng)
-    generations: int = 50                    # populations evaluated
-    population: int = 30                     # must be even
-    mutation_rate: float = 0.01              # per gene; also used by the repair step
-    crossover_rate: float = 0.05             # per pair of children
-    max_attempts: int = 101                  # tournament attempts before choosing at random
-    focus: str = "shape"                     # prompt: "shape" or "move" (thesis/render.py, FOCUS)
+    prompt_version: str = "miyazaki"
+    persona: str = "neutral"
+    judge: str = "vlm"
+    seed: int = 100
+    ga_seed: int | None = None
+    generations: int = 50
+    population: int = 30
+    mutation_rate: float = 0.01
+    crossover_rate: float = 0.05
+    max_attempts: int = 101
+    focus: str = "shape"
     camera: render.Camera = field(default_factory=render.Camera)
     vlm_url: str = vlm.DEFAULT_URL
-    vlm_seed: int = 42                       # Miyazaki's LMSTUDIO_SEED
+    vlm_seed: int = 42
     temperature: float = 0.0
 
 
 @dataclass
 class Robot:
-    id: int                                  # position in its generation's population
+    id: int
     genome: genome.Genome
     run: sim.Run
 
 
 def run(settings, out_dir):
-    """Run (or resume) one evolution and write everything to `out_dir`."""
     out = Path(out_dir)
     rng = random.Random(settings.seed)
     state = load_state(out)
@@ -98,10 +68,7 @@ def run(settings, out_dir):
     print(f"done: {out}")
 
 
-# ── Breeding ────────────────────────────────────────────────────────────────
-
 def breed(population, judge, rng, settings, generation, out, session):
-    """The next population: pairs of children from tournament-selected parents."""
     children = []
     tournament = 0
     while len(children) < len(population):
@@ -118,7 +85,6 @@ def breed(population, judge, rng, settings, generation, out, session):
 
 
 def select_parent(population, judge, rng, settings, generation, tournament, out, session):
-    """One tournament: retry with a new pair until the judge gives a consistent answer."""
     for attempt in range(settings.max_attempts):
         i, j = rng.sample(range(len(population)), 2)
         a, b = population[i], population[j]
@@ -135,9 +101,6 @@ def select_parent(population, judge, rng, settings, generation, tournament, out,
     return fallback
 
 
-# ── Judges ──────────────────────────────────────────────────────────────────
-# A judge takes two robots and returns (the winner or None if its answers disagree, the VLM call records).
-
 def make_judge(settings, out, session, rng):
     if settings.judge == "random":
         return RandomJudge(rng)  # the GA's generator, so state.json restores it too
@@ -147,8 +110,6 @@ def make_judge(settings, out, session, rng):
 
 
 class RandomJudge:
-    """The RANDOM baseline: a fair coin, always consistent."""
-
     def __init__(self, rng):
         self.rng = rng
 
@@ -157,8 +118,6 @@ class RandomJudge:
 
 
 class VlmJudge:
-    """Shows the pair in both row orders; the winner counts only if both answers name the same robot."""
-
     def __init__(self, settings, out, session):
         self.settings = settings
         self.prompt = build_prompt(settings)
@@ -186,16 +145,14 @@ class VlmJudge:
         return None, calls
 
 
-# ── Saving and resuming ─────────────────────────────────────────────────────
-
 def build_prompt(settings):
     return prompt.build(settings.term, settings.persona, settings.camera, settings.focus, settings.prompt_version)
 
 
 def settings_dict(settings):
-    d = json.loads(json.dumps(asdict(settings)))  # tuples become lists, as after a round trip through JSON
+    d = json.loads(json.dumps(asdict(settings)))
     if d["ga_seed"] is None:
-        del d["ga_seed"]  # runs without it keep the settings.json of runs made before the option existed
+        del d["ga_seed"]
     return d
 
 
@@ -207,7 +164,6 @@ def save_settings(settings, out):
 
 
 def save_generation(population, generation, out):
-    """Genotypes (in Miyazaki's archive format) and simple traits for later analysis."""
     rows = []
     for robot in population:
         body = robot.genome.body
@@ -217,8 +173,8 @@ def save_generation(population, generation, out):
             "genotype": robot.genome.genes,
             "voxels": {name: int((body == t).sum()) for t, name in
                        [(1, "rigid"), (2, "soft"), (3, "h_actuator"), (4, "v_actuator")]},
-            "displacement_x": float(x[-1] - x[0]),          # signed, in voxels
-            "path_length_x": float(np.abs(np.diff(x)).sum()),  # like Miyazaki's moving_distance_x
+            "displacement_x": float(x[-1] - x[0]),
+            "path_length_x": float(np.abs(np.diff(x)).sum()),
         })
     path = out / "generations" / f"gen_{generation:03d}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -229,7 +185,7 @@ def log_attempt(out, generation, tournament, attempt, a, b, winner, calls, sessi
     record = {
         "generation": generation, "tournament": tournament, "attempt": attempt,
         "a": a.id, "b": b.id,
-        "answers": [c["selection"] for c in calls],          # [A on top, B on top]
+        "answers": [c["selection"] for c in calls],
         "p_top": [c["p_top"] for c in calls],
         "winner": winner.id if winner else None,
         "gave_up": gave_up, "session": session,
@@ -243,7 +199,7 @@ def save_state(out, next_generation, genomes, rng, session):
              "rng": rng.getstate(), "session": session}
     tmp = out / "state.json.tmp"
     tmp.write_text(json.dumps(state))
-    tmp.replace(out / "state.json")  # atomic, so a crash never leaves half a state file
+    tmp.replace(out / "state.json")
 
 
 def load_state(out):
@@ -257,5 +213,4 @@ def load_state(out):
 
 
 def to_tuple(x):
-    """random.setstate needs the nested tuples that JSON turned into lists."""
     return tuple(to_tuple(v) for v in x) if isinstance(x, list) else x

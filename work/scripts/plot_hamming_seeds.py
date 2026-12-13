@@ -1,12 +1,6 @@
-"""Mean pairwise Hamming distance per generation, one panel per seed, over Miyazaki's archive runs of the same seed.
+"""Mean pairwise Hamming distance per generation, one panel per seed, against Miyazaki's archive.
 
-A seed gives the same generation 0 in our GA and in his archive, so his runs of that seed (all his terms, grey; his
-RANDOM, dotted) are the natural reference for a term he never ran, such as beautifully. A last panel shows the mean
-over seeds. Metric as in plot_hamming.py (49 voxel genes).
-
-    mise exec -- uv run python scripts/plot_hamming_seeds.py --prefix E02.1_beautifully --archive out/miyazaki_archive --xmax 19
-
-Writes hamming_by_seed_x<XMAX>.png to out/analysis/<prefix>/ and prints the mean curves at a few generations.
+    uv run python scripts/plot_hamming_seeds.py --prefix E02.1_beautifully --archive out/miyazaki_archive
 """
 import argparse
 import sys

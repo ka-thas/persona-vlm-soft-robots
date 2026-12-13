@@ -1,10 +1,6 @@
-"""Measures for E01 (thesis-notes/agent/E01 Persona judge study.md) from out/E01/<model>/<run>/calls.jsonl.
-Works for the archive runs (e01_persona_judge.py) and the rendered-pair runs (e01_rendered_judge.py).
+"""E01 measures from out/E01/<model>/<run>/calls.jsonl.
 
-Robot A of a pair is the top robot of the order-0 image. Per pair and condition the winner is "A" or "B" when the two
-screen orders agree, else "inc". Prints markdown tables for the note.
-
-    mise exec -- uv run python scripts/e01_analyze.py --run E01.2
+    uv run python scripts/e01_analyze.py --run E01.2
 """
 import argparse
 import collections
@@ -21,10 +17,7 @@ ARCHIVE = REPO / "miyazaki"
 OUT = REPO / "work" / "out" / "E01"
 TERMS = ["adorably", "weirdly", "solemnly", "dynamically", "motionlessly"]
 ORDER = ["neutral", "paraphrase", "child", "engineer"]
-# the child persona often writes "My key word is: **Stretching**" instead of "Key Criterion:", and the life-story
-# personas "My key criterion is **deformation**." without a colon
 CRITERION = re.compile(r"Key (?:Criterion|word)[^:\n]*?(?::|\bis\b)[\s*_\"']*([A-Za-z][A-Za-z-]*)", re.I)
-# crude manipulation check for the child persona
 CHILDISH = re.compile(r"\b(cool|fun|funny|silly|giggl\w*|wiggl\w*|bouncy|cute|yay|wow|toy|cartoon|play-?dough|cookie|jelly|mom|dad)\b", re.I)
 FIRST_PERSON = re.compile(r"\bI\b")
 RNG = np.random.default_rng(0)
@@ -50,7 +43,6 @@ def p_top(r):
 
 
 def pair_table(calls):
-    """{(pair, persona): dict(label, pA, term, info)} for pairs with both orders."""
     out = {}
     for (pair, persona, order), r0 in calls.items():
         if order != 0 or (pair, persona, 1) not in calls:
@@ -82,7 +74,6 @@ def cohen_kappa(a, b, cats=("A", "B", "inc")):
 
 
 def fleiss_kappa(rows, cats=("A", "B", "inc")):
-    """rows: list of label lists, one list per item (same number of raters)."""
     m = np.array([[row.count(c) for c in cats] for row in rows], float)
     n_r = m.sum(1)[0]
     p_j = m.sum(0) / m.sum()
@@ -97,8 +88,7 @@ def genotypes(exp, gen):
 
 
 def traits(r, which):
-    """Morphology of robot A ("A") or B of the pair in record r."""
-    if f"traits_{which}" in r:  # E01.3 (e01_rendered_judge.py) stores them; archived runs look them up
+    if f"traits_{which}" in r:
         return r[f"traits_{which}"]
     exp = f"ADVERB_{r['term']}_SEED_{r['run_seed']}"
     rid = r["id_top0"] if which == "A" else r["id_bottom0"]
@@ -109,7 +99,6 @@ def traits(r, which):
 
 
 def js_div(c1, c2):
-    """Jensen–Shannon divergence in bits between two word Counters."""
     words = sorted(set(c1) | set(c2))
     p = np.array([c1[w] for w in words], float); p /= p.sum()
     q = np.array([c2[w] for w in words], float); q /= q.sum()
@@ -135,7 +124,6 @@ def main():
     terms = [t for t in TERMS if any(table[(p, personas[0])]["term"] == t for p in pairs)]
     print(f"run {args.run}, model {args.model}: {len(pairs)} pairs complete in all of {personas}, {len(calls)} calls\n")
 
-    # --- per condition
     print("| Condition | Parsed | Top share | Consistent | top/top | bottom/bottom | Decisive | Out tokens | s/call |")
     print("|---|---|---|---|---|---|---|---|---|")
     for p in personas:
@@ -151,7 +139,6 @@ def main():
               f"| {statistics.median(r['usage']['completion_tokens'] for r in recs):.0f} "
               f"| {statistics.mean(r['seconds'] for r in recs):.1f} |")
 
-    # --- agreement between conditions
     print("\nAgreement between conditions. Flip = different winner, among pairs both decide consistently. κ on the A/B/inc labels.\n")
     print("| Conditions | Both consistent | Flip rate [95% CI] | Cohen's κ [95% CI] | Mean abs Δ p(A) |")
     print("|---|---|---|---|---|")
@@ -171,7 +158,6 @@ def main():
                   f"| {fmt(np.mean(dp))} |")
     print(f"\nFleiss' κ over {personas}: {fmt(fleiss_kappa([[table[(q, p)]['label'] for p in personas] for q in pairs]))}")
 
-    # --- per term: consistency and flip rate against neutral
     if len(terms) > 1:
         others = [p for p in personas if p != "neutral"]
         print("\nPer term: consistent share per condition; flip rate against neutral (n both consistent).\n")
@@ -187,7 +173,6 @@ def main():
                 fl.append(f"{fmt(np.mean([x != y for x, y in both]) if both else np.nan)} ({len(both)})")
             print(f"| {t} ({len(qs)}) | " + " | ".join(cons) + " | " + " | ".join(fl) + " |")
 
-    # --- key criterion and style
     print("\nKey criterion words (top 6, with counts) and style per condition.\n")
     print("| Condition | Key criteria | Criterion found | Replies with child words | '!' per reply | 'I ' per reply |")
     print("|---|---|---|---|---|---|")
@@ -198,7 +183,6 @@ def main():
         print(f"| {p} | {top} | {len(crit)}/{len(texts)} | {fmt(np.mean([bool(CHILDISH.search(t)) for t in texts]))} "
               f"| {fmt(np.mean([t.count('!') for t in texts]))} | {fmt(np.mean([len(FIRST_PERSON.findall(t)) for t in texts]))} |")
 
-    # --- persona effect beyond the paraphrase noise floor
     if "paraphrase" in personas:
         print("\nκ against neutral, minus the paraphrase's κ against neutral (paired bootstrap over pairs). "
               "Negative = the persona changes the labels more than rewording does.\n")
@@ -217,7 +201,6 @@ def main():
             print(f"| {p} | {fmt(cohen_kappa(lab['neutral'], lab[p]))} | {fmt(dk(idx))} "
                   f"[{fmt(np.percentile(ds, 2.5))}, {fmt(np.percentile(ds, 97.5))}] |")
 
-    # --- flip rate and consistency against the paraphrase floor, paired over the same pairs
     if "paraphrase" in personas:
         print("\nPaired bootstrap over pairs: flip rate against neutral minus the paraphrase's flip rate against neutral, "
               "and consistent share minus neutral's. Positive flip Δ = the condition changes winners more than rewording "
@@ -245,7 +228,6 @@ def main():
                 f"{fd(idx):+.3f} [{np.nanpercentile(f, 2.5):+.3f}, {np.nanpercentile(f, 97.5):+.3f}]"
             print(f"| {p} | {fcell} | {cd(idx):+.3f} [{np.percentile(c, 2.5):+.3f}, {np.percentile(c, 97.5):+.3f}] |")
 
-    # --- the same robot pair judged for different terms (rendered runs use the same robot pairs for every term)
     robots = collections.defaultdict(dict)
     for q in pairs:
         if "/" in q:
@@ -263,7 +245,6 @@ def main():
             lo, hi = boot_ci(same)
             print(f"| {p} | {len(same)} | {fmt(np.mean(same) if same else np.nan)} [{fmt(lo)}, {fmt(hi)}] |")
 
-    # --- does the smaller robot win?
     print("\nShare of consistent decisions won by the robot with fewer voxels (pairs of equal size left out) [95% CI].\n")
     print("| Condition | " + " | ".join(terms) + " | all |")
     print("|---" * (2 + len(terms)) + "|")
@@ -280,7 +261,6 @@ def main():
             cells.append(f"{fmt(np.mean(won) if won else np.nan)} [{fmt(lo)}, {fmt(hi)}] ({len(won)})")
         print(f"| {p} | " + " | ".join(cells) + " |")
 
-    # --- key criteria per term, against neutral
     print("\nKey criteria per term: Jensen–Shannon divergence (bits) of each condition's criterion distribution from neutral's, "
           "and its three most common words.\n")
     print("| Term | " + " | ".join(f"{p} JSD" for p in personas if p != "neutral") + " | " + " | ".join(f"{p} top 3" for p in personas) + " |")
@@ -295,7 +275,6 @@ def main():
         tops = [", ".join(f"{w} {c}" for w, c in dist[p].most_common(3)) for p in personas]
         print(f"| {t} | " + " | ".join(jsd) + " | " + " | ".join(tops) + " |")
 
-    # --- morphology of the winners
     print("\nWinner minus loser morphology, mean over pairs the condition decides consistently [95% CI].\n")
     keys = ["voxels", "rigid", "soft", "actuator"]
     print("| Condition | n | " + " | ".join(f"Δ {k}" for k in keys) + " |")

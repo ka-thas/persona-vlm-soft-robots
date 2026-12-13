@@ -1,13 +1,6 @@
-"""E01.3b: life stories against the rewording floor, and story type against single story
-(thesis-notes/agent/E01.3b design.md). Prints markdown tables and writes figures to out/analysis/<run>/.
+"""E01.3b: life-story personas against the paraphrase floor, and story type against single story.
 
-    mise exec -- uv run python scripts/e01_story_types.py --run E01.3b --compare E01.5
-
-H3b-1  flip rate against neutral, stories pooled minus the paraphrase's (paired bootstrap over pairs)
-H3b-2  flip rate between stories of different types minus within one type (paired bootstrap over pairs)
-H3b-3  replication of E01.5 (--compare): the same flip rates on the robot pairs both runs share, and how often
-       the two hosts give the same label for the same persona and pair
-Flip = different winner among pairs both conditions decide consistently (both screen orders agree).
+    uv run python scripts/e01_story_types.py --run E01.3b --compare E01.5
 """
 import argparse
 import collections
@@ -29,7 +22,6 @@ TYPES = {"child": ["child-3", "child-4"], "adult": ["adult-1", "adult-2"]}
 N_BOOT = 4000
 RNG = np.random.default_rng(0)
 
-# colour follows the condition (e02_analyze.py's COLORS where it has one); the two stories of a type share a hue family
 COLORS = {"neutral": "#2a78d6", "paraphrase": "#e34948", "child-3": "#c2185b", "child-4": "#e87ba4",
           "adult-1": "#00a3b8", "adult-2": "#6fc9d6", "stories pooled": "#0b0b0b"}
 INK, INK2, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#8a8985", "#e4e3df", "#fcfcfb"
@@ -52,8 +44,6 @@ def save(fig, path):
 
 
 class Labels:
-    """Winner labels (A, B or inc) per condition over a fixed list of robot pairs."""
-
     def __init__(self, calls, keys=None):
         self.calls = calls
         table = pair_table(calls)
@@ -80,7 +70,6 @@ class Labels:
 
 
 def boot(fn, n_items):
-    """Statistic on all items, and its 95% CI from a bootstrap over items (robot pairs)."""
     idx = np.arange(n_items)
     bs = np.array([fn(RNG.choice(idx, n_items)) for _ in range(N_BOOT)])
     return fn(idx), np.nanpercentile(bs, 2.5), np.nanpercentile(bs, 97.5)
@@ -111,7 +100,6 @@ def main():
     n = len(L.robots)
     print(f"run {args.run}: {n} robot pairs complete for {conds}\n")
 
-    # ── H3b-1: stories against the paraphrase floor ─────────────────────────────────────────────────────────────
     print("## H3b-1 Stories against the rewording floor\n")
     print("Flip rate against neutral [95% CI] (n pairs both decide), and minus the paraphrase's flip rate against "
           "neutral (paired bootstrap over pairs).\n")
@@ -130,7 +118,6 @@ def main():
         h1[c] = (est, delta, nn)
         print(f"| {c} | {plain(est)} ({nn}) | {pm(delta) if delta else '–'} |")
 
-    # ── H3b-2: type against story ────────────────────────────────────────────────────────────────────────────────
     within = [tuple(t) for t in TYPES.values()]
     between = list(itertools.product(*TYPES.values()))
     print("\n## H3b-2 Type against story\n")
@@ -149,7 +136,6 @@ def main():
     for k, v in h2.items():
         print(f"| {k} | {pm(v) if '−' in k else plain(v)} |")
 
-    # ── consistency and position bias ───────────────────────────────────────────────────────────────────────────
     print("\n## Consistency and position bias\n")
     print("Share of the robot pairs per outcome of the two screen orders.\n")
     print("| Condition | consistent | bottom/bottom | top/top |")
@@ -161,7 +147,6 @@ def main():
         kinds[c] = (cons, k["bb"] / n, k["tt"] / n)
         print(f"| {c} | {cons:.2f} | {k['bb'] / n:.2f} | {k['tt'] / n:.2f} |")
 
-    # ── smaller robot ────────────────────────────────────────────────────────────────────────────────────────────
     print("\n## Smaller robot\n")
     print("Share of consistent decisions won by the robot with fewer voxels (equal sizes left out) [95% CI] (n).\n")
     print("| Condition | Smaller robot wins |")
@@ -178,14 +163,12 @@ def main():
         small[c] = (boot(lambda s, w=won: w[s].mean(), len(won)), len(won))
         print(f"| {c} | {plain(small[c][0])} ({len(won)}) |")
 
-    # ── key criteria ─────────────────────────────────────────────────────────────────────────────────────────────
     crit = {}
     for c in conds:
         texts = [L.calls[(r, c, o)]["text"] for r in L.robots for o in (0, 1)]
         crit[c] = collections.Counter(m.group(1).lower() for m in map(CRITERION.search, texts) if m)
     words = list(dict.fromkeys(w for c in conds for w, _ in crit[c].most_common(4)))
 
-    # ── H3b-3: replication of E01.5 ──────────────────────────────────────────────────────────────────────────────
     rep = None
     if args.compare:
         calls = {}
@@ -215,8 +198,6 @@ def main():
             both = (x != "inc") & (y != "inc")
             print(f"| {c} | {(x == y).mean():.2f} | {(x[both] == y[both]).mean():.2f} ({both.sum()}) |")
 
-    # ── figures ──────────────────────────────────────────────────────────────────────────────────────────────────
-    # 1. the two hypothesis tests on one Δ-flip-rate scale
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 3.4), sharex=True, gridspec_kw={"width_ratios": [5, 3], "wspace": 0.12})
     rows = stories + ["stories pooled"]
     for i, c in enumerate(rows):
@@ -247,7 +228,6 @@ def main():
              "winner changes than the comparison.", fontsize=8, color=MUTED)
     save(fig, out / "hypotheses.png")
 
-    # 2. pairwise flip-rate matrix
     m = np.full((len(conds), len(conds)), np.nan)
     nn = np.zeros_like(m, dtype=int)
     for i, a in enumerate(conds):
@@ -264,7 +244,7 @@ def main():
                 continue
             ax.text(j, i, f"{m[i, j]:.2f}\n({nn[i, j]})", ha="center", va="center", fontsize=8,
                     color=SURFACE if m[i, j] > 0.25 else INK)
-    for t in TYPES.values():  # outline the within-type cells
+    for t in TYPES.values():
         i, j = conds.index(t[0]), conds.index(t[1])
         for a, b in ((i, j), (j, i)):
             ax.add_patch(plt.Rectangle((b - .5, a - .5), 1, 1, fill=False, edgecolor=INK, linewidth=1.6))
@@ -281,7 +261,6 @@ def main():
                  fontsize=10, loc="left", color=INK)
     save(fig, out / "flip_matrix.png")
 
-    # 3. consistency and position bias, and the smaller-robot share
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True)
     parts = [("consistent", "#2a78d6"), ("bottom/bottom", "#eb6834"), ("top/top", "#eda100")]
     for i, c in enumerate(conds):
@@ -311,7 +290,6 @@ def main():
         ax.grid(axis="x", color=GRID, linewidth=0.8)
     save(fig, out / "consistency_size.png")
 
-    # 4. key criteria
     share = np.array([[crit[c][w] / max(1, sum(crit[c].values())) for w in words] for c in conds])
     fig, ax = plt.subplots(figsize=(10, 3.6))
     im = ax.imshow(share, cmap=matplotlib.colors.LinearSegmentedColormap.from_list(
@@ -330,7 +308,6 @@ def main():
                  fontsize=10, loc="left", color=INK)
     save(fig, out / "criteria.png")
 
-    # 5. replication
     if rep:
         fig, ax = plt.subplots(figsize=(7, 2.9))
         cs = list(rep)

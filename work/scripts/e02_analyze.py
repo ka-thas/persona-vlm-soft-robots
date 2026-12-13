@@ -1,24 +1,6 @@
-"""Measures for E02 (thesis-notes/agent/E02 Persona evolution runs.md) from GA runs in out/evolve/<run>/.
+"""E02 population measures from out/evolve/<run>/.
 
-    mise exec -- uv run python scripts/e02_analyze.py --prefix E02.1              # every out/evolve/E02.1_*
-    mise exec -- uv run python scripts/e02_analyze.py out/evolve/E02.1_weirdly_*  # or run dirs by hand
-
-Runs are grouped by term (from settings.json). The condition of a run is its persona, or "random" for the random
-judge; random is the drift baseline every VLM run is compared with. The random judge never sees the term, so a term
-without random runs of its own borrows those of another term (E02.2 adorably uses E02.1's beautifully random runs). Descriptive only: one seed per condition gives
-no error bars across runs, so nothing here is a test.
-
-Runs made with `evolve.py --ga-seed` share generation 0 with the run of the same seed but draw their own tournament
-pairs and mutations. They are labelled "<condition> ga<N>" and kept apart everywhere. Where a random or neutral run
-of the same seed serves as reference, the run without a ga-seed is preferred. If a term has several runs of one
-condition and seed, a "Noise reference" section compares the spread between those replicates with the distance
-between conditions.
-
-A stopped run redoes its unfinished generation on resume, so its tournaments.jsonl and calls.jsonl can hold that
-generation twice. Only the records of the last session that judged a generation are counted.
-
-Prints markdown tables for the note. Writes per_generation.csv and the figures traits_<term>.png (trait
-trajectories) and pca_<term>.png (population centroids in a PCA of all bodies) to out/analysis/<prefix>/.
+    uv run python scripts/e02_analyze.py --prefix E02.2_adorably
 """
 import argparse
 import collections
@@ -37,11 +19,9 @@ EVOLVE = WORK / "out" / "evolve"
 ORDER = ["random", "neutral", "paraphrase", "child", "child-1", "child-2", "child-3", "child-4", "adult", "adult-1",
          "adult-2", "engineer", "engineer-1", "engineer-2", "engineer-3", "engineer-4", "artist", "artist-1",
          "artist-2", "dancer", "dancer-1", "dancer-2", "neutral_long"]
-# colour follows the condition, so a condition keeps its colour in every figure and experiment
 COLORS = {"neutral": "#2a78d6", "child": "#eb6834", "engineer": "#1baf7a", "child-1": "#eda100",
           "child-2": "#e87ba4", "engineer-1": "#008300", "engineer-2": "#6250d6", "paraphrase": "#e34948",
           "child-3": "#c2185b", "adult": "#7d3fc1", "adult-1": "#00a3b8",
-          # E02.2: picked so all nine adorably conditions plus random differ to normal vision (OKLab dE >= 12)
           "child-4": "#cc572a", "adult-2": "#8f539d", "artist-1": "#b58bf9", "artist-2": "#6c1998",
           "engineer-3": "#7cba10", "engineer-4": "#1c5d07"}
 RANDOM_COLOR, OTHER_COLOR = "#8a8985", "#52514e"
@@ -54,7 +34,6 @@ def jsonl(path):
 
 
 def last_session(records):
-    """Keep, per generation, only the records of the last session that worked on it."""
     last = {}
     for r in records:
         last[r["generation"]] = max(last.get(r["generation"], 0), r.get("session", 0))
@@ -76,13 +55,10 @@ def load_run(path):
 
 
 def bodies(population):
-    """Voxel types (49 per robot, row-major) as an int array; the phase genes are left out because only the
-    actuators use theirs."""
     return np.array([row["genotype"][0::2] for row in population])
 
 
 def mean_hamming(a, b=None):
-    """Mean number of differing cells, over all pairs within `a`, or over all pairs between `a` and `b`."""
     if b is None:
         d = (a[:, None, :] != a[None, :, :]).sum(-1)
         return d[np.triu_indices(len(a), 1)].mean()
@@ -90,14 +66,10 @@ def mean_hamming(a, b=None):
 
 
 def founders(generation0, population):
-    """Index of the nearest generation-0 robot (Hamming over voxel types) for every robot of `population`. With a
-    mutation rate of 0.01 per gene, a lineage stays much closer to its generation-0 ancestor than to the others."""
     return (population[:, None, :] != generation0[None, :, :]).sum(-1).argmin(1)
 
 
 def founder_takeover(run):
-    """(most common founder in the last generation, its count there, mean distance to it, first generation in which
-    it is the nearest founder of at least half the population)."""
     g0 = bodies(run["populations"][0])
     last = bodies(run["populations"][-1])
     near = founders(g0, last)
@@ -109,7 +81,6 @@ def founder_takeover(run):
 
 
 def cell_entropy(b):
-    """Mean over cells of the entropy (bits) of the voxel type across the population."""
     h = []
     for column in b.T:
         p = np.bincount(column, minlength=5) / len(column)
@@ -119,14 +90,12 @@ def cell_entropy(b):
 
 
 def kind(answers):
-    """Answer pattern of one attempt: tb/bt are consistent, tt/bb position bias, "unparsed" anything else."""
     pair = tuple(str(a).strip().lower() for a in answers)
     return {("top", "bottom"): "tb", ("bottom", "top"): "bt", ("top", "top"): "tt",
             ("bottom", "bottom"): "bb"}.get(pair, "unparsed")
 
 
 def per_generation(run):
-    """One row of traits, diversity and selection measures per saved generation."""
     attempts = collections.defaultdict(list)
     for t in run["tournaments"]:
         attempts[t["generation"]].append(t)
@@ -168,7 +137,6 @@ def label(run, multi_seed):
 
 
 def noise_reference(tr, stats, labels, common):
-    """Replicates (same condition and seed, different ga-seed) against different conditions of the same seed."""
     groups = collections.defaultdict(list)
     for r in tr:
         groups[(r["condition"], r["seed"])].append(r)
@@ -221,8 +189,6 @@ def table(header, rows):
     print()
 
 
-# ── Figures ─────────────────────────────────────────────────────────────────
-
 PANELS = [("voxels", "Voxels"), ("actuator_share", "Actuator share"), ("rigid", "Rigid voxels"),
           ("soft", "Soft voxels"), ("displacement_x", "Displacement x (voxels)"),
           ("path_length_x", "Path length x (voxels)"), ("hamming", "Mean pairwise Hamming (cells)"),
@@ -241,12 +207,12 @@ def plot_traits(term, runs, stats, labels, path):
             g = [r["generation"] for r in rows]
             if key in TRAITS:
                 y, sd = np.array([r[f"{key}_mean"] for r in rows]), np.array([r[f"{key}_sd"] for r in rows])
-                if run["condition"] == "random":  # the random run's spread across its population, for scale
+                if run["condition"] == "random":
                     ax.fill_between(g, y - sd, y + sd, color=RANDOM_COLOR, alpha=0.15, linewidth=0)
             else:
                 y = np.array([r[key] for r in rows], float)
             if key == "rejection_rate" and run["condition"] == "random":
-                continue  # never rejects
+                continue
             ax.plot(g, y, color=color(run["condition"]), linewidth=2,
                     linestyle="--" if run["condition"] == "random" else "-", label=labels[run["name"]])
         ax.set_title(title, fontsize=10, loc="left", color="#0b0b0b")
@@ -270,8 +236,6 @@ def plot_traits(term, runs, stats, labels, path):
 
 
 def plot_pca(term, runs, labels, path):
-    """PCA of the one-hot voxel types of every robot of every generation of these runs. Each run's population
-    centroid traces a path from the shared generation 0; its last generation is shown as points."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -309,8 +273,6 @@ def plot_pca(term, runs, labels, path):
     plt.close(fig)
 
 
-# ── Main ────────────────────────────────────────────────────────────────────
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("runs", nargs="*", type=Path, help="run directories")
@@ -325,12 +287,9 @@ def main():
     out = args.out or WORK / "out" / "analysis" / (args.prefix or "e02")
     out.mkdir(parents=True, exist_ok=True)
 
-    # runs without a ga-seed sort first, so they are the ones found as the random or neutral reference of a seed
     rank = lambda r: (ORDER.index(r["condition"]) if r["condition"] in ORDER else len(ORDER), r["condition"], r["seed"],
                       -1 if r["ga_seed"] is None else r["ga_seed"])
     runs = list(map(load_run, paths))
-    # the random judge never sees the term, so a term without random runs of its own borrows the other terms'
-    # (one per seed and ga-seed), e.g. E02.2 adorably uses E02.1's beautifully random runs
     for term in sorted({r["term"] for r in runs if r["condition"] != "random"}):
         if any(r["term"] == term and r["condition"] == "random" for r in runs):
             continue
@@ -349,7 +308,6 @@ def main():
     stats = {r["name"]: per_generation(r) for r in runs}
     print(f"{len(runs)} runs: {', '.join(r['name'] for r in runs)}\n")
 
-    # --- overview: completion, selection, runtime
     print("Per run. Rejected = attempts whose two screen orders disagree (tt, bb or unparsed). "
           "VLM time is the sum of call times, over judged generations.\n")
     rows = []
@@ -373,14 +331,13 @@ def main():
         tr = [r for r in runs if r["term"] == term]
         vlm_runs = [r for r in tr if r["condition"] != "random"]
         n_gen = max(len(r["populations"]) for r in tr)
-        common = min(len(r["populations"]) for r in tr) - 1  # latest generation every run of this term has reached
+        common = min(len(r["populations"]) for r in tr) - 1
         print(f"## {term}\n")
         for seed in sorted({r["seed"] for r in tr}):
             g0 = [r for r in tr if r["seed"] == seed]
             if any(bodies(r["populations"][0]).tolist() != bodies(g0[0]["populations"][0]).tolist() for r in g0):
                 print(f"**Warning:** the seed-{seed} runs do not share generation 0.\n")
 
-        # --- rejection rate over generations (rises as the population converges and pairs look alike?)
         if vlm_runs:
             print("Rejected share of attempts per generation (attempts in brackets). "
                   "The last generation is never judged.\n")
@@ -388,7 +345,6 @@ def main():
                   [[g] + [f"{fmt(stats[r['name']][g]['rejection_rate'])} ({stats[r['name']][g]['attempts']})"
                           if g < len(stats[r["name"]]) else "–" for r in vlm_runs] for g in range(n_gen - 1)])
 
-        # --- traits: generation 0 (shared) and the latest generation all runs have reached
         print(f"Traits: population mean ± sd in generation 0 (the same for every run with this seed) and in "
               f"generation {common}, the latest one every run has reached; Δ = mean minus the random run's.\n")
         rand = next((r for r in tr if r["condition"] == "random" and r["seed"] == tr[0]["seed"]), None)
@@ -406,7 +362,6 @@ def main():
             rows.append(cells)
         table(header, rows)
 
-        # --- founder takeover: does one generation-0 robot's lineage take over, and is it the same in every run?
         print("Founder: the generation-0 robot nearest (Hamming over voxel types) to most of the last generation. "
               "Takeover: first generation in which it is nearest to at least half the population.\n")
         rows = []
@@ -416,14 +371,12 @@ def main():
                          first if first is not None else "–"])
         table(["Condition", "Founder (gen-0 id)", "Nearest to it", "Mean distance to it", "Takeover"], rows)
 
-        # --- diversity over generations
         print("Diversity per generation: mean pairwise Hamming distance over the 49 voxel-type genes / "
               "distinct bodies (of the population size).\n")
         table(["Generation"] + [labels[r["name"]] for r in tr],
               [[g] + [f"{fmt(stats[r['name']][g]['hamming'], 1)} / {stats[r['name']][g]['distinct_bodies']}"
                       if g < len(stats[r["name"]]) else "–" for r in tr] for g in range(n_gen)])
 
-        # --- separation in the latest common generation
         print(f"Generation {common}: mean Hamming distance between robots of two runs; the diagonal is within one "
               "run. Off-diagonal values near the diagonal mean the populations overlap.\n")
         last = {r["name"]: bodies(r["populations"][common]) for r in tr}
@@ -434,7 +387,6 @@ def main():
 
         noise_reference(tr, stats, labels, common)
 
-        # --- stated key criteria, as in E01
         if vlm_runs:
             print("Key criteria over all of a run's calls; JSD (bits) from the neutral run's distribution with "
                   "the same seed.\n")
@@ -461,7 +413,6 @@ def main():
             except ImportError:
                 print("matplotlib is not installed, so no figures (`uv add matplotlib`)\n")
 
-    # --- across terms: does each term evolve its own traits? Same condition and seed, different term.
     if len(terms) > 1:
         print("## Across terms\n")
         common = min(len(r["populations"]) for r in runs) - 1

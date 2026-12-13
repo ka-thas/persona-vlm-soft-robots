@@ -1,27 +1,7 @@
-"""E02.3: cross-evaluation of evolved populations. Each persona judges every persona's final robots.
+"""E02.3: each persona judges every persona's final population.
 
-thesis-notes/agent/E02.3 design.md. Fixed pairs, no evolution: the final generation of each run in --runs is judged
-by every persona in --judges with the run's own prompt template and term, so a judge sees exactly what the GA showed.
-
-Stages:
-  gen0  robot i of a final population meets generation-0 robot opp(i) of the same seed (the same opponent for every
-        population of that seed), as in Miyazaki's Fig. 4. Judged by every judge.
-  h2h   robot i of population P meets robot i of population Q (same seed). Judged by the two owners and, for pairs of
-        story personas, neutral. Population pairs in H2H below.
-
-Every pair is judged in both screen orders (order 0: the evolved robot, or P's robot, on top). Robots per population:
-the first --per-pop of a fixed shuffle (--sample-seed) that prefers distinct genotypes, since final populations are
-converged. The pairs are identical for every judge. Each robot is re-simulated from its saved genotype and checked
-against its saved displacement, so run this on the host type that ran the GA (blitzen/donner; kodama differs by ~3e-6).
-
-Calls go to out/E02.3/<model>/<run>/calls[.part<k>of<n>].jsonl, pair images to .../images/. Re-running resumes,
-reading every calls*.jsonl of the run. --part k/n takes every n-th robot pair (all judges and both orders of it), so
-two hosts can share one run on the NFS home; to finish on one host, rerun with --part 0/1.
-Needs `scripts/serve_vlm.sh` running (not for --dry-run).
-
-    mise exec -- uv run python scripts/e02_cross_eval.py --stage gen0 --run E02.3 --part 0/2
-    mise exec -- uv run python scripts/e02_cross_eval.py --stage h2h --run E02.3_h2h --per-pop 10
-    mise exec -- uv run python scripts/e02_cross_eval.py --stage gen0 --run E02.3_test --judges neutral --seeds 100 --per-pop 2
+    uv run python scripts/e02_cross_eval.py --stage gen0 --run E02.3
+    uv run python scripts/e02_cross_eval.py --stage h2h --run E02.3_h2h --per-pop 10
 """
 import argparse
 import json
@@ -41,7 +21,6 @@ SEEDS = [100, 200, 300, 400, 500]
 DEFAULT_RUNS = ["E02.2_adorably_{p}_s{s}".format(p=p, s="{s}") for p in JUDGES] + \
     ["E02.2_adorably_neutral_s{s}_ga1", "E02.2_adorably_neutral_s{s}_ga2", "E02.1_beautifully_random_s{s}"]
 
-# h2h population pairs (P, Q): story vs neutral, within type, across stories; neutral vs its noise references (null)
 H2H = ([(p, "neutral") for p in STORIES]
        + [("child-3", "child-4"), ("adult-1", "adult-2"), ("artist-1", "artist-2"), ("engineer-3", "engineer-4")]
        + [(c, a) for c in ("child-3", "child-4") for a in ("adult-1", "adult-2")]
@@ -50,17 +29,13 @@ H2H = ([(p, "neutral") for p in STORIES]
 
 
 def h2h_judges(p, q, judges):
-    """The two owners of a population pair, plus neutral when both are story personas."""
     owners = [x for x in dict.fromkeys([p.split("_ga")[0], q.split("_ga")[0]])]
     if "neutral" not in owners:
         owners.append("neutral")
     return [j for j in owners if j in judges]
 
 
-# ── Runs and robots ─────────────────────────────────────────────────────────
-
 def load_run(path):
-    """Settings, population label and the last saved generation of one GA run."""
     saved = json.loads((path / "settings.json").read_text())
     s = saved["settings"]
     if s["judge"] == "random":
@@ -77,7 +52,6 @@ def load_run(path):
 
 
 def pick(rows, n, rng):
-    """`n` robot ids: a shuffle of the population, distinct genotypes first, then repeats in the same shuffle."""
     ids = [r["id"] for r in rows]
     rng.shuffle(ids)
     genes = {r["id"]: tuple(r["genotype"]) for r in rows}
@@ -96,8 +70,6 @@ def traits(row):
 
 
 class Robots:
-    """Re-simulates robots on first use and checks them against the run's saved displacement."""
-
     def __init__(self, check=True):
         self.runs, self.check = {}, check
 
@@ -108,16 +80,12 @@ class Robots:
             moved = float(run.x[-1] - run.x0)
             if self.check and abs(moved - row["displacement_x"]) > 1e-6:
                 raise RuntimeError(f"{key}: displacement {moved} != saved {row['displacement_x']}; "
-                                   "re-simulation differs on this host (run on blitzen/donner, or --no-check to look)")
+                                   "re-simulation differs on this host (run on the host type that ran the GA, or --no-check)")
             self.runs[key] = run
         return self.runs[key]
 
 
-# ── Pairs ───────────────────────────────────────────────────────────────────
-
 def build_pairs(stage, runs, judges, per_pop, sample_seed):
-    """Work units: one robot pair with the judges that see it. Seed by seed, then robot index, so a partial run
-    is balanced across populations and judges."""
     by_seed = {}
     for r in runs:
         by_seed.setdefault(r["seed"], {})[r["label"]] = r
@@ -128,7 +96,7 @@ def build_pairs(stage, runs, judges, per_pop, sample_seed):
             picks[seed, label] = pick(r["rows"], per_pop, random.Random(f"{sample_seed}:{seed}:{label}"))
         if stage == "gen0":
             gen0 = next(iter(pops.values()))["gen0"]
-            for r in pops.values():  # every run of a seed starts from the same generation 0
+            for r in pops.values():
                 if [x["genotype"] for x in r["gen0"]] != [x["genotype"] for x in gen0]:
                     raise ValueError(f"{r['name']}: generation 0 differs from the other runs of seed {seed}")
             opp = list(range(len(gen0)))
@@ -159,8 +127,6 @@ def row_of(runs_by_name, run, pop, rid):
     return row
 
 
-# ── Main ────────────────────────────────────────────────────────────────────
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage", required=True, choices=["gen0", "h2h"])
@@ -184,7 +150,6 @@ def main():
     runs = [r for r in runs if r["seed"] in args.seeds]
     runs_by_name = {r["name"]: r for r in runs}
 
-    # one prompt template, camera and focus across the runs, and a term from the VLM runs
     vlm_runs = [r for r in runs if r["label"] != "random"]
     for key, group in (("prompt_version", vlm_runs), ("focus", vlm_runs), ("camera", runs)):
         values = {json.dumps(r["settings"][key]) for r in group}
@@ -196,7 +161,7 @@ def main():
         raise ValueError(f"the VLM runs have several terms {terms}; pass --term")
     version, focus, camera = vlm_runs[0]["settings"]["prompt_version"], vlm_runs[0]["settings"]["focus"], runs[0]["camera"]
     prompts = {j: prompt.build(term, j, camera, focus, version=version) for j in args.judges}
-    for r in vlm_runs:  # each judge's prompt is the one that selected its own population
+    for r in vlm_runs:
         p = r["settings"]["persona"]
         if p in prompts and r["settings"]["term"] == term and prompts[p] != r["prompt"]:
             raise ValueError(f"{r['name']}: its prompt differs from the one built now; was a persona file edited?")
@@ -232,7 +197,7 @@ def main():
         for order in (0, 1):
             image = image_dir / f"{unit.replace('/', '_')}_order{order}.png"
             if not image.exists():
-                key = lambda run, pop, rid: (u["seed"], "gen0", rid) if pop == "gen0" else (run, rid)  # gen0 is shared
+                key = lambda run, pop, rid: (u["seed"], "gen0", rid) if pop == "gen0" else (run, rid)
                 a = robots.get(key(u["run_a"], u["pop_a"], u["id_a"]), row_a)
                 b = robots.get(key(u["run_b"], u["pop_b"], u["id_b"]), row_b)
                 top, bottom = (a, b) if order == 0 else (b, a)

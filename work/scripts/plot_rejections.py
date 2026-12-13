@@ -1,16 +1,6 @@
-"""Inconsistent tournament attempts per generation, split into top/top and bottom/bottom answers.
+"""Inconsistent tournament attempts per generation (top/top and bottom/bottom).
 
-An attempt is inconsistent when its winner is null: the judge saw the pair in both orders and answered the same
-position twice ("top" both times: it prefers whatever is on top; "bottom" both times: whatever is below). The GA then
-draws a new pair, so a generation's 30 tournaments can take many more attempts. One panel per term (rows) and persona
-(columns); runs of the same term and persona with different seeds are averaged. Random-judge runs never reject and
-are left out. Only the last session per generation counts (as in e02_analyze.py), so resumed generations aren't
-double-counted. The last generation is never judged.
-
-    mise exec -- uv run python scripts/plot_rejections.py --prefix E02.1
-
-`--total` draws one bar per generation (both kinds added) into rejections_total.png instead of the stacked
-rejections.png. Writes to out/analysis/<prefix>/ and prints a table per term and persona.
+    uv run python scripts/plot_rejections.py --prefix E02.1 [--total]
 """
 import argparse
 import collections
@@ -26,11 +16,10 @@ from e02_analyze import EVOLVE, ORDER, jsonl, last_session  # noqa: E402
 from plot_hamming import TERMS, style  # noqa: E402
 
 KINDS = {("top", "top"): "top/top", ("bottom", "bottom"): "bottom/bottom"}
-COLORS = {"bottom/bottom": "#6250d6", "top/top": "#eda100", "other": "#8a8985"}  # validated pair; other = parse failures
+COLORS = {"bottom/bottom": "#6250d6", "top/top": "#eda100", "other": "#8a8985"}
 
 
 def count(path):
-    """Per judged generation: Counter of inconsistent attempts by kind, and the number of attempts."""
     s = json.loads((path / "settings.json").read_text())["settings"]
     inconsistent = collections.defaultdict(collections.Counter)
     attempts = collections.Counter()
@@ -53,7 +42,7 @@ def main():
     if not paths:
         ap.error("no runs: give run directories or --prefix")
 
-    groups = collections.defaultdict(list)  # (term, persona) -> [(seed, counts, attempts)]
+    groups = collections.defaultdict(list)
     for p in paths:
         s, counts, attempts = count(p)
         if s["judge"] != "random":

@@ -1,4 +1,4 @@
-"""Smoke test: re-simulate one archived robot (weirdly, seed 100, gen 49, id 0) with Miyazaki's unmodified evaluate()."""
+"""Re-simulate one archived robot with Miyazaki's unmodified evaluate()."""
 import json
 import os
 import shutil
@@ -15,13 +15,13 @@ RID = 0
 sys.path.insert(0, str(CODE))
 from lib import config  # noqa: E402
 
-# config derives these names at import time from its hard-coded ADVERB/SEED, so override them directly
+# config sets these at import time from its hard-coded ADVERB/SEED
 config.ADVERB, config.SEED, config.EXPERIMENT_ID = "weirdly", 100, EXP
 config.DIR_EXPERIMENT = f"{EXP}_results"
 config.DIR_GIF = f"{EXP}_gifFiles"
 config.DIR_MP4 = f"{EXP}_mp4Files"
 
-# evaluate() writes to paths relative to cwd and reads the environment JSON from cwd
+# evaluate() reads and writes relative to cwd
 mp4_dir = OUT / f"results/{EXP}_results/{EXP}_mp4Files/{EXP}_generation{GEN}"
 mp4_dir.mkdir(parents=True, exist_ok=True)
 (OUT / f"results/{EXP}_results/{EXP}_gifFiles/{EXP}_generation{GEN}").mkdir(parents=True, exist_ok=True)
