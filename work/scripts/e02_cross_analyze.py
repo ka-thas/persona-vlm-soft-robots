@@ -326,8 +326,8 @@ def plot_effects(p1, c1, pairs, p2, c2, path):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="gemma-4-12b-it-Q4_K_M")
-    ap.add_argument("--gen0", default="E02.3", help="stage-1 run under out/E02.3/<model>/")
-    ap.add_argument("--h2h", default="E02.3_h2h", help="stage-2 run; '' to skip")
+    ap.add_argument("--gen0", default="E02.3", help="stage-1 run(s) under out/E02.3/<model>/, comma-separated to pool seeds")
+    ap.add_argument("--h2h", default="E02.3_h2h", help="stage-2 run(s), comma-separated; '' to skip")
     ap.add_argument("--boot", type=int, default=2000, help="bootstrap draws and permutations")
     ap.add_argument("--out", type=Path, default=WORK / "out" / "analysis" / "E02.3")
     args = ap.parse_args()
@@ -335,8 +335,9 @@ def main():
     base = WORK / "out" / "E02.3" / args.model
     args.out.mkdir(parents=True, exist_ok=True)
 
-    rows1 = score_pairs(load_calls(base / args.gen0), base / args.gen0 / "pairs.json")
-    rows2 = score_pairs(load_calls(base / args.h2h), base / args.h2h / "pairs.json") if args.h2h else []
+    def rows(runs):
+        return [r for run in runs.split(",") if run for r in score_pairs(load_calls(base / run), base / run / "pairs.json")]
+    rows1, rows2 = rows(args.gen0), rows(args.h2h)
     with open(args.out / "scores.csv", "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows1[0]))
         w.writeheader()

@@ -133,7 +133,7 @@ def main():
     ap.add_argument("--run", required=True, help="name under out/E02.3/<model>/, e.g. E02.3 or E02.3_h2h")
     ap.add_argument("--runs", nargs="+", help="GA run names or dirs; default: the E02.2 adorably populations, "
                     "neutral ga1/ga2 and E02.1 beautifully random, for --seeds")
-    ap.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
+    ap.add_argument("--seeds", type=int, nargs="+", help="default: 100-500, or every seed of --runs")
     ap.add_argument("--judges", nargs="+", default=JUDGES)
     ap.add_argument("--term", help="default: the term of the runs (the random runs' term is ignored)")
     ap.add_argument("--per-pop", type=int, default=20, help="robots per population (h2h: use 10)")
@@ -145,9 +145,12 @@ def main():
     args = ap.parse_args()
     k, n = map(int, args.part.split("/"))
 
-    names = args.runs or [r.format(s=s) for s in args.seeds for r in DEFAULT_RUNS]
+    names = args.runs or [r.format(s=s) for s in args.seeds or SEEDS for r in DEFAULT_RUNS]
     runs = [load_run(Path(x) if "/" in x else EVOLVE / x) for x in names]
-    runs = [r for r in runs if r["seed"] in args.seeds]
+    if args.seeds:
+        runs = [r for r in runs if r["seed"] in args.seeds]
+    if not any(r["label"] != "random" for r in runs):
+        raise ValueError(f"no VLM runs left for seeds {args.seeds}; seeds of --runs: {sorted({r['seed'] for r in runs})}")
     runs_by_name = {r["name"]: r for r in runs}
 
     vlm_runs = [r for r in runs if r["label"] != "random"]
