@@ -4,63 +4,92 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Persona-Conditioning Vision-Language Models for Evolving Soft Robots</title>
-<meta name="description" content="A genetic algorithm evolves EvoGym soft robots while a persona-conditioned vision-language model selects the winners. AROB 2027.">
+<meta name="description" content="A vision-language model selects which soft robots survive. Giving it a persona leaves a small, judge-specific preference in the evolved robots. AROB 2027.">
 <meta property="og:title" content="Persona-Conditioning Vision-Language Models for Evolving Soft Robots">
 <meta property="og:description" content="Ka Thas, Reiji Suzuki and Kyrre Glette. AROB 2027.">
 <meta property="og:image" content="https://arob2027.kathas.no/figures/fig-robots.png">
 <meta property="og:url" content="https://arob2027.kathas.no/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://arob2027.kathas.no/">
 <style>
   :root {
-    --text: #1d1d1f;
-    --muted: #5f6368;
+    --text: #1f2328;
+    --muted: #59636e;
     --accent: #c62828;
     --bg: #ffffff;
-    --panel: #f5f5f7;
-    --border: #e0e0e0;
+    --panel: #f6f8fa;
+    --border: #d1d9e0;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --text: #ececec;
-      --muted: #a0a0a0;
-      --accent: #ef6c6c;
-      --bg: #161616;
-      --panel: #222222;
-      --border: #333333;
+      --text: #e6edf3; --muted: #9198a1; --accent: #ff7b72;
+      --bg: #0d1117; --panel: #161b22; --border: #30363d;
     }
-    figure img { background: #fff; border-radius: 4px; }
+    figure img { background: #fff; border-radius: 6px; padding: 6px; }
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    color: var(--text);
-    background: var(--bg);
-  }
-  main { max-width: 900px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 17px/1.65 var(--sans); color: var(--text); background: var(--bg); }
+  main { max-width: 860px; margin: 0 auto; padding: 3.5rem 1.25rem 4rem; }
+  a { color: var(--accent); }
   header { text-align: center; }
-  h1 { font-size: 2.1rem; line-height: 1.25; margin: 0 0 1rem; }
-  h2 { font-size: 1.35rem; margin: 2.75rem 0 0.75rem; }
-  .venue { color: var(--accent); font-weight: 600; letter-spacing: 0.02em; margin-bottom: 1rem; }
-  .authors { font-size: 1.1rem; margin: 0.25rem 0; }
-  .authors a { color: inherit; }
-  .affils { color: var(--muted); font-size: 0.95rem; margin: 0.25rem 0 1.5rem; }
-  .links { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; margin: 1.5rem 0 0.5rem; }
-  .links a, .links span {
-    display: inline-block; padding: 0.5rem 1.1rem; border-radius: 999px;
-    background: var(--text); color: var(--bg); text-decoration: none; font-weight: 600; font-size: 0.95rem;
+  .venue { color: var(--accent); font-weight: 700; letter-spacing: 0.08em; font-size: 0.85rem; text-transform: uppercase; }
+  h1 { font-family: var(--serif); font-size: clamp(1.7rem, 4.5vw, 2.5rem); line-height: 1.2; margin: 0.6rem 0 1.1rem; font-weight: 600; }
+  h2 { font-family: var(--serif); font-size: 1.5rem; margin: 3.25rem 0 0.9rem; font-weight: 600; }
+  .authors { font-size: 1.1rem; margin: 0; }
+  .affils { color: var(--muted); font-size: 0.95rem; margin: 0.3rem 0 0; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; margin: 1.6rem 0 0; }
+  .buttons a, .buttons span {
+    padding: 0.5rem 1.15rem; border-radius: 999px; background: var(--text); color: var(--bg);
+    text-decoration: none; font-weight: 600; font-size: 0.95rem;
   }
-  .links span { opacity: 0.4; cursor: default; }
-  .tldr { background: var(--panel); border-radius: 10px; padding: 1rem 1.25rem; margin-top: 2rem; }
+  .buttons a:hover { opacity: 0.85; }
+  .buttons span { opacity: 0.35; }
+  .tldr { font-size: 1.15rem; text-align: center; margin: 2.5rem auto 0; max-width: 720px; }
+
+  /* Teaser: robots animated from the four frames the judge saw. */
+  .teaser { margin: 1.75rem 0 0; }
+  .teaser-grid { display: grid; grid-template-columns: auto 1fr; gap: 0.45rem 0.9rem; align-items: center; max-width: 600px; margin: 0 auto; }
+  .teaser-label { font-size: 0.9rem; text-align: right; color: var(--muted); white-space: nowrap; }
+  .teaser-label strong { color: var(--text); }
+  .teaser-label .note { display: block; }
+  .teaser-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
+  .teaser-row canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 4px; border: 1px solid var(--border); }
+  .teaser figcaption { margin-top: 0.8rem; }
+
   figure { margin: 2rem 0; }
   figure img { width: 100%; height: auto; display: block; }
-  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 0.6rem; }
-  pre {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
-    padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.45;
+  figcaption { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin-top: 0.6rem; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.8rem; margin: 1.25rem 0; counter-reset: step; }
+  .step { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0.9rem 1rem; font-size: 0.95rem; line-height: 1.5; }
+  .step::before { counter-increment: step; content: counter(step); display: block; font-weight: 700; color: var(--accent); margin-bottom: 0.25rem; }
+
+  .findings { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 0.75rem; }
+  .findings li { border-left: 3px solid var(--accent); padding: 0.15rem 0 0.15rem 1rem; }
+
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 0.4rem 0.75rem 0.4rem 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; }
+
+  details { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem 1rem; margin: 1rem 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { font-size: 0.95rem; }
+
+  .bib { position: relative; }
+  pre { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; overflow-x: auto; font-size: 0.84rem; line-height: 1.5; margin: 0; }
+  .copy { position: absolute; top: 0.6rem; right: 0.6rem; font: 600 0.8rem var(--sans); padding: 0.3rem 0.7rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; }
+  footer { color: var(--muted); font-size: 0.85rem; margin-top: 3.5rem; text-align: center; }
+
+  @media (max-width: 560px) {
+    body { font-size: 16px; }
+    .teaser-grid { grid-template-columns: 1fr; }
+    .teaser-label { text-align: left; margin-top: 0.4rem; }
+    .teaser-label .note { display: inline; margin-left: 0.4rem; }
   }
-  a { color: var(--accent); }
-  footer { color: var(--muted); font-size: 0.85rem; margin-top: 3rem; text-align: center; }
 </style>
 </head>
 <body>
@@ -68,57 +97,164 @@
 
 <header>
   <div class="venue">AROB 2027</div>
-  <h1>Persona-Conditioning Vision-Language Models<br>for Evolving Soft Robots</h1>
+  <h1>Persona-Conditioning Vision-Language Models for Evolving Soft Robots</h1>
   <p class="authors">Ka Thas<sup>1</sup>, Reiji Suzuki<sup>2</sup> and Kyrre Glette<sup>1</sup></p>
-  <p class="affils"><sup>1</sup>Department of Informatics, University of Oslo, Norway<br>
-     <sup>2</sup>Graduate School of Informatics, Nagoya University, Japan</p>
-  <nav class="links">
-    <!-- Replace with the paper link once the proceedings are out. -->
+  <p class="affils"><sup>1</sup>University of Oslo, Norway &nbsp; <sup>2</sup>Nagoya University, Japan</p>
+  <nav class="buttons">
+    <!-- Paper: replace the span with <a href="...">Paper</a> once the proceedings are out. -->
     <span title="Available after publication">Paper (soon)</span>
     <a href="https://github.com/ka-thas/persona-vlm-soft-robots">Repo</a>
-    <a href="https://doi.org/10.5281/zenodo.25158454">Code and run data (Zenodo)</a>
+    <a href="https://doi.org/10.5281/zenodo.25158454">Data (Zenodo)</a>
+    <a href="#bibtex">BibTeX</a>
   </nav>
 </header>
 
-<p class="tldr"><strong>In short:</strong> a vision-language model picks which soft robots survive in each generation. Giving it a persona (a child, an adult, an artist or an engineer) leaves a small, judge-specific preference in the evolved robots, while the word it judges by (<em>adorably</em> or <em>naturally</em>) sets their overall look.</p>
+<p class="tldr">A vision-language model chooses which soft robots survive. Giving it a <strong>persona</strong> leaves a small preference of its own in the evolved robots, while the <strong>term</strong> it judges by sets their overall look.</p>
+
+<figure class="teaser">
+  <div class="teaser-grid" id="teaser"></div>
+  <figcaption>Robots evolved under <em>adorably</em>, seed 100, shown as the judge sees them: four frames per robot, here played in a loop. Generation 0 is shared by all runs; the other rows are generation 19. Child-4's robots lose bulk and swing their limbs, while Engineer-4's stay solid blocks that shear as a whole.</figcaption>
+  <noscript><img src="figures/fig-robots.png" alt="Four-frame strips of evolved robots for each judge."></noscript>
+</figure>
 
 <h2>Abstract</h2>
 <p>Vision-language models (VLMs) can act as the selection operator of an evolutionary algorithm and evolve virtual soft robots towards subjective qualities. One model with one prompt, however, gives only one fixed viewpoint. We examine how conditioning a single VLM on personas affects selection, and whether the effect remains in the evolved robots. Eight life-story personas (two children, two adults, two artists and two engineers) and the original prompt each evolved soft robots in Evolution Gym under two terms, <em>adorably</em> and <em>naturally</em>, with ten seeds per condition. Every judge then evaluated every evolved population. The evolved populations were rated above randomly selected ones by every judge. Pooled over personas, a judge rated the population it had evolved higher than the other judges did, for both terms and also in head-to-head comparisons, while body size was mainly set by the term. The preference was stronger under <em>adorably</em> and concentrated in some personas. These results suggest that the term sets the overall appearance, while the persona acts as an implicit, judge-specific preference.</p>
 
-<h2>Evolved robots</h2>
-<figure>
-  <img src="figures/fig-robots.png" alt="Grid of red voxel robots, four animation frames each, for generation 0 and for generation 19 under the neutral, Child-4, Engineer-4 and random judges." loading="lazy">
-  <figcaption>Robots the judges saw under <em>adorably</em>, seed 100. Each strip shows the four frames of one robot, as in the judge's input. Top row: robots of the shared generation 0. Other rows: robots of generation 19 evolved under each judge. Child-4's robots lose bulk and swing limbs; Engineer-4's stay solid blocks that shear as a whole.</figcaption>
-</figure>
+<h2>How it works</h2>
+<p>We build on the framework of <a href="https://doi.org/10.1007/s10015-026-01135-4">Miyazaki et al.</a>, where a VLM replaces the fitness function of a genetic algorithm. Robots are 7&times;7 voxel bodies in <a href="https://evolutiongym.github.io/">Evolution Gym</a>, and body and actuation evolve together.</p>
+<div class="steps">
+  <div class="step">Draw two robots at random from a population of 30 and render four frames of each moving on flat ground.</div>
+  <div class="step">Ask the judge, Gemma 4 12B with a persona, which row moves more <em>adorably</em> (or <em>naturally</em>). Ask again with the rows swapped.</div>
+  <div class="step">If both answers name the same robot, it becomes a parent. Otherwise draw a new pair.</div>
+  <div class="step">Parents produce 30 children by crossover and mutation. Repeat for 20 generations.</div>
+</div>
 
-<h2>Cross-evaluation</h2>
+<p>Each persona is a life story of about 280 words that never mentions the terms. Only this text differs between judges.</p>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Judge</th><th>Story</th><th>Key criteria under <em>adorably</em></th></tr></thead>
+  <tbody>
+    <tr><td>Child-3</td><td>Ji-woo, 8, pupil, Seoul</td><td>clumsiness, squishiness</td></tr>
+    <tr><td>Child-4</td><td>Baraka, 8, pupil, Nairobi</td><td>clumsiness, playfulness</td></tr>
+    <tr><td>Adult-1</td><td>Ingrid, 40, payroll officer, Trondheim</td><td>fluidity, expressiveness</td></tr>
+    <tr><td>Adult-2</td><td>Mateus, 40, bus dispatcher, Porto</td><td>expressiveness, fluidity</td></tr>
+    <tr><td>Artist-1</td><td>Naledi, 36, visual artist, Johannesburg</td><td>fluidity, clumsiness</td></tr>
+    <tr><td>Artist-2</td><td>Emre, 52, visual artist, Istanbul</td><td>fluidity, elasticity</td></tr>
+    <tr><td>Engineer-3</td><td>Arjun, 29, robotics engineer, Bengaluru</td><td>elasticity, fluidity</td></tr>
+    <tr><td>Engineer-4</td><td>Sabine, 47, robotics engineer, Munich</td><td>fluidity, elasticity</td></tr>
+    <tr><td>Neutral</td><td>the original prompt's role lines</td><td>elasticity, squishiness</td></tr>
+    <tr><td>Random</td><td>random selection, no VLM</td><td>&ndash;</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Afterwards, every judge rated 20 robots from every final population against generation 0 of the same seed, and in head-to-head comparisons between populations.</p>
+
+<h2>Key findings</h2>
+<ul class="findings">
+  <li><strong>Evolution worked for every judge.</strong> All judges rated the VLM-evolved populations above randomly selected ones.</li>
+  <li><strong>Judges prefer what they evolved.</strong> Pooled over personas, a judge rated its own population higher than the other judges did, under both terms and in head-to-head comparisons. The preference was stronger under <em>adorably</em> and clearest for Engineer-4, Child-4, Adult-1 and Child-3.</li>
+  <li><strong>The term sets the look.</strong> Every VLM judge evolved smaller robots under <em>adorably</em> and larger ones under <em>naturally</em>. The persona only shifted body size by one to two voxels, against 39 voxels in generation 0, and size does not explain the preference.</li>
+  <li><strong>Persona types show up.</strong> Two personas of the same type moved their populations in more similar directions than personas of different types. The children pointed one way and Engineer-4 the opposite way.</li>
+</ul>
+
 <figure>
   <img src="figures/fig-matrices.png" alt="Two heat maps: win rate of each population against generation 0 under each judge, and the judge-population interaction." loading="lazy">
-  <figcaption>Cross-evaluation under <em>adorably</em>. (a) Win rate of each population (column) against generation 0 under each judge (row); each cell covers 200 robot pairs. r1 and r2 are the neutral replicates. (b) Interaction for the personas. Red: higher than expected from the judge's and the population's means. Black boxes: own population.</figcaption>
+  <figcaption>Cross-evaluation under <em>adorably</em>. (a) Win rate of each population (column) against generation 0 under each judge (row); each cell covers 200 robot pairs. r1 and r2 are neutral replicates. (b) Interaction for the personas: red means higher than expected from the judge's and the population's means. Black boxes: own population.</figcaption>
 </figure>
+
 <figure>
   <img src="figures/fig-own.png" alt="Own-population preference per persona and per pair of populations, with 95% confidence intervals." loading="lazy">
-  <figcaption>Own-population preference with 95% bootstrap CIs. (a) Stage 1: the interaction of each persona with its own population. (b) Stage 2: owner contrast for each pair of populations in head-to-head comparisons. Values above 0 mean that judges favor the robots they evolved. Pooled: mean over rows.</figcaption>
+  <figcaption>Own-population preference with 95% bootstrap CIs. (a) Against generation 0. (b) Head-to-head between pairs of populations. Values above 0 mean that judges favor the robots they evolved. Pooled: mean over rows.</figcaption>
 </figure>
+
 <figure>
-  <img src="figures/fig-displacement.png" alt="Similarity matrix of how the judges change their populations in DINOv3 embedding space." loading="lazy" style="max-width:520px;margin:0 auto">
-  <figcaption>How alike the judges change their populations under <em>adorably</em>: similarity of the population shifts in DINOv3 space, mean over 10 seeds. 1: same direction, 0: unrelated. Black boxes: same type.</figcaption>
+  <img src="figures/fig-arrows.png" alt="Arrows in a plane, one per judge: the children point up and right, Engineer-4 points left, neutral and its replicates stay near the centre." loading="lazy" style="max-width:600px;margin:0 auto">
+  <figcaption>How each judge moved its population under <em>adorably</em> in DINOv3 image space, after removing the direction all VLM judges share. A long arrow means the same direction in every seed. Dashed: the second persona of a type.</figcaption>
 </figure>
+
+<details>
+  <summary>Limitations</summary>
+  <p>These are preliminary results for one VLM, two terms and 20 generations. The terms were chosen because they show a persona effect, so it may be smaller for other terms. With one story per persona, we cannot yet tell whether the preference comes from the person described or from the wording of the text. The same model selects and evaluates, and it is open whether people notice the differences.</p>
+</details>
 
 <h2>Code and data</h2>
-<p>The <a href="https://github.com/ka-thas/persona-vlm-soft-robots">repository</a> holds the genetic algorithm, the prompts and personas, and the scripts for evolution, cross-evaluation and analysis. The judge is Gemma 4 12B served by llama.cpp at temperature 0. Code and all run data are archived on Zenodo: <a href="https://doi.org/10.5281/zenodo.25158454">doi:10.5281/zenodo.25158454</a>.</p>
+<p>The <a href="https://github.com/ka-thas/persona-vlm-soft-robots">repository</a> holds the genetic algorithm, the prompts and persona texts, and the scripts for evolution, cross-evaluation and analysis. Runs need no paid API: the judge is Gemma 4 12B served locally by llama.cpp at temperature 0. Code and all run data are archived on Zenodo: <a href="https://doi.org/10.5281/zenodo.25158454">doi:10.5281/zenodo.25158454</a>.</p>
 
-<h2>Citation</h2>
-<!-- Fill in pages, volume and publisher once the proceedings are out. -->
-<pre><code>@inproceedings{thas2027persona,
+<h2 id="bibtex">BibTeX</h2>
+<!-- Fill in pages and publisher once the proceedings are out. -->
+<div class="bib">
+<button class="copy" type="button">Copy</button>
+<pre><code id="bibtex-code">@inproceedings{thas2027persona,
   title     = {Persona-Conditioning Vision-Language Models for Evolving Soft Robots},
   author    = {Thas, Ka and Suzuki, Reiji and Glette, Kyrre},
   booktitle = {Proceedings of the 32nd International Symposium on Artificial Life and Robotics (AROB 32nd 2027)},
   year      = {2027},
   note      = {To appear}
 }</code></pre>
+</div>
 
-<footer>University of Oslo and Nagoya University</footer>
+<h2>Acknowledgements</h2>
+<p>This work builds on the code and prompt of <a href="https://doi.org/10.1007/s10015-026-01135-4">Miyazaki et al.</a>, included unchanged in the repository under its MIT licence. The robots are simulated in <a href="https://evolutiongym.github.io/">Evolution Gym</a>.</p>
+<!-- Add funding and other acknowledgements here after submission. -->
+
+<footer>University of Oslo &middot; Nagoya University</footer>
 </main>
+
+<script>
+// Draws each robot's four simulated frames in a loop, with the judge's camera (thesis/render.py).
+(async () => {
+  const VIEW = 12, GROUND = 0.82, TICK = 2, PX = 200, FRAME_MS = 450;
+  const grid = document.getElementById('teaser');
+  let rows;
+  try { rows = await (await fetch('robots.json')).json(); }
+  catch (e) { grid.innerHTML = '<img src="figures/fig-robots.png" alt="Four-frame strips of evolved robots for each judge.">'; return; }
+
+  const notes = { 'Gen. 0': 'shared start', 'Neutral': 'no persona', 'Random': 'no VLM' };
+  const cells = [];
+  for (const row of rows) {
+    const label = document.createElement('div');
+    label.className = 'teaser-label';
+    label.innerHTML = `<strong>${row.label}</strong>${notes[row.label] ? '<span class="note">' + notes[row.label] + '</span>' : ''}`;
+    const strip = document.createElement('div');
+    strip.className = 'teaser-row';
+    for (const robot of row.strips) {
+      const c = document.createElement('canvas');
+      c.width = c.height = PX;
+      strip.appendChild(c);
+      cells.push({ ctx: c.getContext('2d'), robot });
+    }
+    grid.append(label, strip);
+  }
+
+  const s = PX / VIEW, gy = GROUND * PX;
+  function draw(ctx, robot, k) {
+    const [xs, ys] = robot.poses[k];
+    const cx = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const X = x => (x - cx) * s + PX / 2, Y = y => gy - (y - 1) * s;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PX, PX);
+    ctx.fillStyle = '#969696'; ctx.fillRect(0, gy, PX, PX - gy);
+    ctx.fillStyle = '#5a5a5a';
+    for (let t = Math.ceil((cx - VIEW / 2) / TICK) * TICK; t < cx + VIEW / 2; t += TICK) ctx.fillRect(X(t) - 0.5, gy, 1, PX - gy);
+    ctx.fillStyle = ctx.strokeStyle = '#f00'; ctx.lineWidth = 0.6;
+    for (const q of robot.quads) {
+      ctx.beginPath();
+      q.forEach((i, n) => n ? ctx.lineTo(X(xs[i]), Y(ys[i])) : ctx.moveTo(X(xs[i]), Y(ys[i])));
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  let k = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const tick = () => { cells.forEach(({ ctx, robot }) => draw(ctx, robot, k)); k = (k + 1) % 4; };
+  tick();
+  if (!still) setInterval(tick, FRAME_MS);
+})();
+
+document.querySelector('.copy').addEventListener('click', async e => {
+  await navigator.clipboard.writeText(document.getElementById('bibtex-code').textContent);
+  e.target.textContent = 'Copied';
+  setTimeout(() => (e.target.textContent = 'Copy'), 1500);
+});
+</script>
 </body>
 </html>
