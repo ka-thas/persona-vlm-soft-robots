@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Persona-Conditioning Vision-Language Models for Evolving Soft Robots</title>
+<meta name="description" content="A genetic algorithm evolves EvoGym soft robots while a persona-conditioned vision-language model selects the winners. AROB 2027.">
+<meta property="og:title" content="Persona-Conditioning Vision-Language Models for Evolving Soft Robots">
+<meta property="og:description" content="Ka Thas, Reiji Suzuki and Kyrre Glette. AROB 2027.">
+<meta property="og:image" content="figures/fig-robots.png">
+<style>
+  :root {
+    --text: #1d1d1f;
+    --muted: #5f6368;
+    --accent: #c62828;
+    --bg: #ffffff;
+    --panel: #f5f5f7;
+    --border: #e0e0e0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #ececec;
+      --muted: #a0a0a0;
+      --accent: #ef6c6c;
+      --bg: #161616;
+      --panel: #222222;
+      --border: #333333;
+    }
+    figure img { background: #fff; border-radius: 4px; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  header { text-align: center; }
+  h1 { font-size: 2.1rem; line-height: 1.25; margin: 0 0 1rem; }
+  h2 { font-size: 1.35rem; margin: 2.75rem 0 0.75rem; }
+  .venue { color: var(--accent); font-weight: 600; letter-spacing: 0.02em; margin-bottom: 1rem; }
+  .authors { font-size: 1.1rem; margin: 0.25rem 0; }
+  .authors a { color: inherit; }
+  .affils { color: var(--muted); font-size: 0.95rem; margin: 0.25rem 0 1.5rem; }
+  .links { display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: center; margin: 1.5rem 0 0.5rem; }
+  .links a, .links span {
+    display: inline-block; padding: 0.5rem 1.1rem; border-radius: 999px;
+    background: var(--text); color: var(--bg); text-decoration: none; font-weight: 600; font-size: 0.95rem;
+  }
+  .links span { opacity: 0.4; cursor: default; }
+  .tldr { background: var(--panel); border-radius: 10px; padding: 1rem 1.25rem; margin-top: 2rem; }
+  figure { margin: 2rem 0; }
+  figure img { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 0.6rem; }
+  pre {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.45;
+  }
+  a { color: var(--accent); }
+  footer { color: var(--muted); font-size: 0.85rem; margin-top: 3rem; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="venue">AROB 2027</div>
+  <h1>Persona-Conditioning Vision-Language Models<br>for Evolving Soft Robots</h1>
+  <p class="authors">Ka Thas<sup>1,2</sup>, Reiji Suzuki<sup>2</sup> and Kyrre Glette<sup>1</sup></p>
+  <p class="affils"><sup>1</sup>Department of Informatics, University of Oslo, Norway<br>
+     <sup>2</sup>Graduate School of Informatics, Nagoya University, Japan</p>
+  <nav class="links">
+    <!-- Replace with the paper link once the proceedings are out. -->
+    <span title="Available after publication">Paper (soon)</span>
+    <a href="https://github.com/ka-thas/persona-vlm-soft-robots">Code</a>
+    <a href="https://doi.org/10.5281/zenodo.25158454">Code and run data (Zenodo)</a>
+  </nav>
+</header>
+
+<p class="tldr"><strong>In short:</strong> a vision-language model picks which soft robots survive in each generation. Giving it a persona (a child, an adult, an artist or an engineer) leaves a small, judge-specific preference in the evolved robots, while the word it judges by (<em>adorably</em> or <em>naturally</em>) sets their overall look.</p>
+
+<h2>Abstract</h2>
+<p>Vision-language models (VLMs) can act as the selection operator of an evolutionary algorithm and evolve virtual soft robots towards subjective qualities. One model with one prompt, however, gives only one fixed viewpoint. We examine how conditioning a single VLM on personas affects selection, and whether the effect remains in the evolved robots. Eight life-story personas (two children, two adults, two artists and two engineers) and the original prompt each evolved soft robots in Evolution Gym under two terms, <em>adorably</em> and <em>naturally</em>, with ten seeds per condition. Every judge then evaluated every evolved population. The evolved populations were rated above randomly selected ones by every judge. Pooled over personas, a judge rated the population it had evolved higher than the other judges did, for both terms and also in head-to-head comparisons, while body size was mainly set by the term. The preference was stronger under <em>adorably</em> and concentrated in some personas. These results suggest that the term sets the overall appearance, while the persona acts as an implicit, judge-specific preference.</p>
+
+<h2>Evolved robots</h2>
+<figure>
+  <img src="figures/fig-robots.png" alt="Grid of red voxel robots, four animation frames each, for generation 0 and for generation 19 under the neutral, Child-4, Engineer-4 and random judges." loading="lazy">
+  <figcaption>Robots the judges saw under <em>adorably</em>, seed 100. Each strip shows the four frames of one robot, as in the judge's input. Top row: robots of the shared generation 0. Other rows: robots of generation 19 evolved under each judge. Child-4's robots lose bulk and swing limbs; Engineer-4's stay solid blocks that shear as a whole.</figcaption>
+</figure>
+
+<h2>Cross-evaluation</h2>
+<figure>
+  <img src="figures/fig-matrices.png" alt="Two heat maps: win rate of each population against generation 0 under each judge, and the judge-population interaction." loading="lazy">
+  <figcaption>Cross-evaluation under <em>adorably</em>. (a) Win rate of each population (column) against generation 0 under each judge (row); each cell covers 200 robot pairs. r1 and r2 are the neutral replicates. (b) Interaction for the personas. Red: higher than expected from the judge's and the population's means. Black boxes: own population.</figcaption>
+</figure>
+<figure>
+  <img src="figures/fig-own.png" alt="Own-population preference per persona and per pair of populations, with 95% confidence intervals." loading="lazy">
+  <figcaption>Own-population preference with 95% bootstrap CIs. (a) Stage 1: the interaction of each persona with its own population. (b) Stage 2: owner contrast for each pair of populations in head-to-head comparisons. Values above 0 mean that judges favor the robots they evolved. Pooled: mean over rows.</figcaption>
+</figure>
+<figure>
+  <img src="figures/fig-displacement.png" alt="Similarity matrix of how the judges change their populations in DINOv3 embedding space." loading="lazy" style="max-width:520px;margin:0 auto">
+  <figcaption>How alike the judges change their populations under <em>adorably</em>: similarity of the population shifts in DINOv3 space, mean over 10 seeds. 1: same direction, 0: unrelated. Black boxes: same type.</figcaption>
+</figure>
+
+<h2>Code and data</h2>
+<p>The <a href="https://github.com/ka-thas/persona-vlm-soft-robots">repository</a> holds the genetic algorithm, the prompts and personas, and the scripts for evolution, cross-evaluation and analysis. The judge is Gemma 4 12B served by llama.cpp at temperature 0. Code and all run data are archived on Zenodo: <a href="https://doi.org/10.5281/zenodo.25158454">doi:10.5281/zenodo.25158454</a>.</p>
+
+<h2>Citation</h2>
+<!-- Fill in pages, volume and publisher once the proceedings are out. -->
+<pre><code>@inproceedings{thas2027persona,
+  title     = {Persona-Conditioning Vision-Language Models for Evolving Soft Robots},
+  author    = {Thas, Ka and Suzuki, Reiji and Glette, Kyrre},
+  booktitle = {Proceedings of the 32nd International Symposium on Artificial Life and Robotics (AROB 32nd 2027)},
+  year      = {2027},
+  note      = {To appear}
+}</code></pre>
+
+<footer>University of Oslo and Nagoya University</footer>
+</main>
+</body>
+</html>
