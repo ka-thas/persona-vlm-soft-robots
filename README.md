@@ -1,6 +1,6 @@
 # Persona-conditioned VLM selection of evolving soft robots
 
-Code for *Persona-Conditioning Vision-Language Models for Evolving Soft Robots* (K. Thas, R. Suzuki, K. Glette; AROB 2027). A genetic algorithm evolves EvoGym soft-voxel robots, and a vision-language model conditioned on a persona picks the winner of each pairwise tournament.
+Code for *Persona-Conditioned Vision-Language Models as Selectors for Evolving Soft Robots* (K. Thas, R. Suzuki, K. Glette; AROB 2027). A genetic algorithm evolves EvoGym soft-voxel robots, and a vision-language model conditioned on a persona picks the winner of each pairwise tournament.
 
 Project page: [arob2027.kathas.no](https://arob2027.kathas.no). Code and run data: [doi:10.5281/zenodo.25158454](https://doi.org/10.5281/zenodo.25158454)
 
