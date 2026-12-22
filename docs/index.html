@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Persona-Conditioned Vision-Language Models as Selectors for Evolving Soft Robots</title>
-<meta name="description" content="A vision-language model selects which soft robots survive. Giving it a persona leaves a small, judge-specific preference in the evolved robots. AROB 2027.">
+<meta name="description" content="A vision-language model selects which soft robots survive. Giving it a persona adds a smaller, judge-specific preference to the evolved robots. AROB 2027.">
 <meta property="og:title" content="Persona-Conditioned Vision-Language Models as Selectors for Evolving Soft Robots">
 <meta property="og:description" content="Ka Thas, Reiji Suzuki and Kyrre Glette. AROB 2027.">
-<meta property="og:image" content="https://arob2027.kathas.no/figures/fig-robots.png">
+<meta property="og:image" content="https://arob2027.kathas.no/figures/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:url" content="https://arob2027.kathas.no/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://arob2027.kathas.no/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
   :root {
     --text: #1f2328;
@@ -79,6 +82,8 @@
   summary { cursor: pointer; font-weight: 600; }
   details p { font-size: 0.95rem; }
 
+  .related { padding-left: 1.2rem; }
+  .related li { margin-bottom: 0.4rem; }
   .bib { position: relative; }
   pre { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; overflow-x: auto; font-size: 0.84rem; line-height: 1.5; margin: 0; }
   .copy { position: absolute; top: 0.6rem; right: 0.6rem; font: 600 0.8rem var(--sans); padding: 0.3rem 0.7rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; }
@@ -104,12 +109,13 @@
     <!-- Paper: replace the span with <a href="...">Paper</a> once the proceedings are out. -->
     <span title="Available after publication">Paper (soon)</span>
     <a href="https://github.com/ka-thas/persona-vlm-soft-robots">Repo</a>
-    <a href="https://doi.org/10.5281/zenodo.25158454">Data (Zenodo)</a>
+    <!-- Zenodo: replace the span with <a href="https://doi.org/10.5281/zenodo.25158454">Data (Zenodo)</a> once the record is published. -->
+    <span title="Available once the Zenodo record is published">Data (soon)</span>
     <a href="#bibtex">BibTeX</a>
   </nav>
 </header>
 
-<p class="tldr">A vision-language model chooses which soft robots survive. Giving it a <strong>persona</strong> leaves a small preference of its own in the evolved robots, while the <strong>term</strong> it judges by sets their overall look.</p>
+<p class="tldr">A vision-language model chooses which soft robots survive. What it evaluates (the <strong>term</strong>) sets the broad outcome, while who evaluates (the <strong>persona</strong>) adds a smaller but systematic pressure that stays in the evolved robots. The description of a judge is thus part of the selection pressure, and no judge, not even one without a persona, is neutral.</p>
 
 <figure class="teaser">
   <div class="teaser-grid" id="teaser"></div>
@@ -118,7 +124,7 @@
 </figure>
 
 <h2>Abstract</h2>
-<p>Vision-language models (VLMs) can act as the selection operator of an evolutionary algorithm and evolve virtual soft robots towards subjective qualities. One model with one prompt, however, gives only one fixed viewpoint. We examine how conditioning a single VLM on personas affects selection, and whether the effect remains in the evolved robots. Eight life-story personas (two children, two adults, two artists and two engineers) and the original prompt each evolved soft robots in Evolution Gym under two terms, <em>adorably</em> and <em>naturally</em>, with ten seeds per condition. Every judge then evaluated every evolved population. The evolved populations were rated above randomly selected ones by every judge. Pooled over personas, a judge rated the population it had evolved higher than the other judges did, for both terms and also in head-to-head comparisons, while body size was mainly set by the term. The preference was stronger under <em>adorably</em> and concentrated in some personas. These results suggest that the term sets the overall appearance, while the persona acts as an implicit, judge-specific preference.</p>
+<p>Vision-language models (VLMs) can act as the selection operator of an evolutionary algorithm and evolve virtual soft robots towards subjective qualities. One model with one prompt, however, gives only one fixed viewpoint. We examine how conditioning a single VLM on personas affects selection, and whether the effect remains in the evolved robots. Eight life-story personas (two children, two adults, two artists and two engineers) and the original prompt each evolved soft robots in Evolution Gym under two terms, <em>adorably</em> and <em>naturally</em>, with ten seeds per condition. Every judge then evaluated every evolved population. The evolved populations were rated above randomly selected ones by every judge. Pooled over personas, a judge rated the population it had evolved higher than the other judges did, for both terms and also in head-to-head comparisons, while body size was mainly set by the term. The preference was concentrated in some personas and about twice as large under <em>adorably</em>, where personas of the same type also moved their populations in more similar directions. These results suggest that the term sets the overall appearance, while the persona acts as a smaller, judge-specific preference.</p>
 
 <h2>How it works</h2>
 <p>We build on the framework of <a href="https://doi.org/10.1007/s10015-026-01135-4">Miyazaki et al.</a>, where a VLM replaces the fitness function of a genetic algorithm. Robots are 7&times;7 voxel bodies in <a href="https://evolutiongym.github.io/">Evolution Gym</a>, and body and actuation evolve together.</p>
@@ -151,10 +157,10 @@
 
 <h2>Key findings</h2>
 <ul class="findings">
-  <li><strong>Evolution worked for every judge.</strong> All judges rated the VLM-evolved populations above randomly selected ones.</li>
-  <li><strong>Judges prefer what they evolved.</strong> Pooled over personas, a judge rated its own population higher than the other judges did, under both terms and in head-to-head comparisons. The preference was stronger under <em>adorably</em> and clearest for Engineer-4, Child-4, Adult-1 and Child-3.</li>
-  <li><strong>The term sets the look.</strong> Every VLM judge evolved smaller robots under <em>adorably</em> and larger ones under <em>naturally</em>. The persona only shifted body size by one to two voxels, against 39 voxels in generation 0, and size does not explain the preference.</li>
-  <li><strong>Persona types show up.</strong> Two personas of the same type moved their populations in more similar directions than personas of different types. The children pointed one way and Engineer-4 the opposite way.</li>
+  <li><strong>Evolution worked for every judge.</strong> All judges rated the VLM-evolved populations above randomly selected ones. Under <em>adorably</em>, the two children rated them highest of all judges.</li>
+  <li><strong>Judges prefer what they evolved.</strong> Pooled over personas, a judge rated its own population higher than the other judges did, under both terms and in head-to-head comparisons. The preference was about twice as large under <em>adorably</em>, where it was clearest for Engineer-4, Child-4, Adult-1 and Child-3.</li>
+  <li><strong>The term sets the look.</strong> Every VLM judge evolved smaller robots under <em>adorably</em> and larger ones under <em>naturally</em>. The persona only shifted body size by one to two voxels, against 39 voxels in generation 0, and size alone does not explain the preference.</li>
+  <li><strong>Persona types show up.</strong> Under <em>adorably</em>, two personas of the same type moved their populations in more similar directions than personas of different types. The children pointed one way and Engineer-4 the opposite way.</li>
 </ul>
 
 <figure>
@@ -177,8 +183,16 @@
   <p>These are preliminary results for one VLM, two terms and 20 generations. The terms were chosen because they show a persona effect, so it may be smaller for other terms. With one story per persona, we cannot yet tell whether the preference comes from the person described or from the wording of the text. The same model selects and evaluates, and it is open whether people notice the differences.</p>
 </details>
 
+<h2>Related work</h2>
+<ul class="related">
+  <li><a href="https://doi.org/10.1007/s10015-026-01135-4">Miyazaki, Arita and Suzuki (2026)</a>: a VLM as the selection operator for evolving soft robots. Our framework and baseline prompt.</li>
+  <li><a href="https://pub.sakana.ai/asal/">Kumar et al. (2025), ASAL</a>: foundation models that search for artificial life simulations.</li>
+  <li><a href="https://arxiv.org/abs/2306.05685">Zheng et al. (2023)</a>: LLMs as judges, and their biases.</li>
+  <li><a href="https://arxiv.org/abs/2402.10811">Hu and Collier (2024)</a> and <a href="https://arxiv.org/abs/2311.09730">Sun et al. (2025)</a>: how much persona and sociodemographic prompts change what LLMs judge.</li>
+</ul>
+
 <h2>Code and data</h2>
-<p>The <a href="https://github.com/ka-thas/persona-vlm-soft-robots">repository</a> holds the genetic algorithm, the prompts and persona texts, and the scripts for evolution, cross-evaluation and analysis. Runs need no paid API: the judge is Gemma 4 12B served locally by llama.cpp at temperature 0. Code and all run data are archived on Zenodo: <a href="https://doi.org/10.5281/zenodo.25158454">doi:10.5281/zenodo.25158454</a>.</p>
+<p>The <a href="https://github.com/ka-thas/persona-vlm-soft-robots">repository</a> holds the genetic algorithm, the prompts and persona texts, and the scripts for evolution, cross-evaluation and analysis. Runs need no paid API: the judge is Gemma 4 12B served locally by llama.cpp at temperature 0. Code and all run data will be archived on Zenodo under doi:10.5281/zenodo.25158454 (soon).</p>
 
 <h2 id="bibtex">BibTeX</h2>
 <!-- Fill in pages and publisher once the proceedings are out. -->
