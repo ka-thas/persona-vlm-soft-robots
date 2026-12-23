@@ -33,6 +33,8 @@ mise exec -- uv run python scripts/e02_analyze.py --prefix E02.2_adorably       
 
 Runs write to `work/out/` and resume when the same command is rerun. A seed reproduces Miyazaki's generation 0 for that seed. Physics is bit-identical on Linux x86; on Apple silicon displacements differ slightly. Temperature-0 answers are deterministic per GPU type but can differ between GPU types, so run all conditions of one comparison on one machine.
 
+Paper figures: `scripts/arob_fig_cross.py` draws Figs. 4-6 from the Zenodo `analysis/` folder unpacked into `work/out/analysis/`. `scripts/arob_fig_robots.py draw` draws Fig. 3 from `paper/arob/fig-robots-poses.json` (`simulate` re-creates the poses from the runs, Linux only). Both write to `work/paper/arob/figures/`.
+
 ## Licence
 
 MIT (`LICENSE`). Miyazaki et al.'s code keeps its own MIT licence.
